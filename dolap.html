@@ -324,6 +324,7 @@ label.f>input,label.f>select{color:var(--ink);font-weight:400}
 .kisi .bil b{display:block}
 .kisi .bil small{color:var(--muted)}
 .kisi .eyl{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.kisi.y{flex-wrap:wrap}.kisi.y .bil{min-width:150px}.kisi.y .eyl{width:100%;justify-content:flex-start;padding-left:56px}
 .etk{display:inline-block;border-radius:4px;padding:1px 7px;font-size:12.5px;font-weight:700}
 details.lst{border-top:1px solid var(--line);padding:6px 0}
 details.lst summary{cursor:pointer;font-weight:700;padding:6px 0}
@@ -372,11 +373,13 @@ table.ed td{padding:3px 4px}
     <button data-t="izin" role="tab">İzinler</button>
     <button data-t="gecmis" role="tab">Geçmiş</button>
     <button data-t="dolap" role="tab">Dolaplar</button>
+    <button data-t="personel" role="tab" id="tabPersonel" hidden>Personel</button>
   </nav>
   <main id="govde"></main>
 </div>
 <input type="file" id="foto" accept="image/*" capture="environment" hidden>
 <input type="file" id="fotoGaleri" accept="image/*" hidden>
+<input type="file" id="listeDosya" accept=".json,application/json" hidden>
 <div id="dlg" role="dialog" aria-modal="true"><div class="box" id="dlgBox"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -413,21 +416,9 @@ function depo(ad, varsayilan) {
   return D;
 }
 
-/* ---------- hazır dolap listeleri (dolaplara asılı listelerden) ---------- */
-const HAZIR = [
-  ["E1", "Erkek 1. dolap", "E", ["1|500|ABDULBAKİ ÖZLÜ|E-11|10", "2|780|AHMET EYMEN ODABAŞ|E-32|11", "3||AHMET NAK|E-17|9|p", "4|897|AHMET YUSUF ÖZAYDIN|E-17|9", "5|829|ALİ EREN KILIÇ|E-25|11", "6|501|ALPEREN KOÇ|E-15|10", "7|726|AYKUT EGE KUŞ|E-27|11", "8|727|BAHA ERDUN|E-31|11", "9|852|BERAT CİN|E-26|11", "10|867|BERAT DELİMEHMET|E-26|11", "11|509|ÇINAR MUHSİN KAYMAK|E-21|10", "12|510|DAVUD ÖZBALABAN|E-12|10", "13|837|EFE KARLIDAĞ|E-27|11", "14|817|EGE KOCA|E-31|11", "15|833|EMİR KAĞAN UZUN|E-26|11", "16|587|ENES ÇINAR|E-11|10", "17|797|ENES KAMİL YILDIRIM|E-25|11", "18|1144|ERDEM UZUN|E-24|11", "19|888|FATİH TOSUN|E-16|9", "20|524|FURKAN BELKE|E-24|10"]],
-  ["E2", "Erkek 2. dolap", "E", ["1|527|HASAN EYMEN ORHAN|E-12|10", "2|864|İSMAİL ALKAN|E-26|11", "3|293|KAAN TÜZÜN|E-28|11", "4|530|KEREM ÇAY|E-11|10", "5|531|KUZEY BUĞRA BİLEN|E-12|10", "6|533|MEHMED EMİN ERGÜN|E-11|10", "7|916|MERTCAN ŞAHİN|E-16|9", "8|801|MİRAÇ EFE HOT|E-27|11", "9|538|MUSTAFA ÖZÇELİK|E-21|10", "10|798|NEZİH ELİÇORA|E-25|11", "11|544|OĞUZHAN KOÇ|E-15|10", "12|735|ONUR DEMİRAY|E-25|11", "13|851|ONURALP DOĞRU|E-28|11", "14|545|ÖMER FARUK KÖSE|E-12|10", "15|574|RAMAL GULIYEV|E-21|10", "16|901|RAMAZAN EFE MUTLU|E-16|9|p", "17|781|SALİH KIYIPINAR|E-28|11", "18|908|UĞUR CAN ÖZGÜR|E-17|9", "19|909|UMUT EFE ÇELİK|E-16|9", "20|806|UMUT GÖRKEM GÜLŞEN|E-31|11", "21|903|YUSUF KAYRA ŞAFAK|E-17|9"]],
-  ["E3", "Erkek 3. dolap", "E", ["1|714|AHMET EMİR ZENGİN|E-33|12", "2|730|BATIN ÖZGÜ|E-38|12", "3|705|EREN AYAŞLI|E-32|12", "4|753|EREN ŞEN|E-36|12", "5|755|HÜSEYİN ACAR|E-38|12", "6|719|KAAN BAYAZİT|E-36|12", "7|723|KAAN BAYRAM|E-37|12", "8|711|KEREM MEHMET SARI|E-32|12", "9|703|MERT EMİN KARAKAYA|E-35|12", "10|690|MUHAMMET EFE KARTAL|E-38|12", "11|729|MUSTAFA SADIK TÜRKMEN|E-37|12", "12|695|ONUR KABUK|E-33|12", "13|715|SENCER KUŞ|E-33|12", "14|751|YAĞIZ BAŞÖREN|E-35|12", "15|774|YİĞİT AKIN DEMİROĞLU|E-35|12", "16|694|YİĞİT ANIL BAŞ|E-36|12"]],
-  ["K1", "Kız 1. dolap", "K", ["1|503|ASENA ALACALI|K-16|10", "2|504|ASLI ÇENGEL|K-15|10", "3|868|ASMİN YILDIZ|K-35|11", "4|862|AYŞE DURU ALTAN|K-25|11", "5|842|AYŞE GÜL UĞURLU|K-22|11", "6|920|BAHAR SARI|K-14|9", "7|849|BERİL ÜNLÜ|K-22|11", "8|876|BERRA SÜMEYYE TOPUZ|K-14|9", "9|879|CEYDA ENGİN|K-14|9", "10|869|CEYLİN NAZ AVCI|K-24|11", "11|828|DURU ŞEN|K-23|11", "12|854|ECRİN KARAÖZ|K-25|11", "13|900|ELİFNAZ ÖZDEN|K-17|9", "14|898|EMİNE ZEYNEP LOMLU|K-17|9", "15|794|ESLEM ÜNLÜ|K-26|11", "16|520|ESLEM ELA DERTLİ|K-15|10", "17|100|EZGİ GİRDİ|K-27|11"]],
-  ["K2", "Kız 2. dolap", "K", ["1|526|GÜLERNUR GEDİKLİ|K-25|10", "2|827|HİRANUR OKTAY|K-22|11", "3|529|HÜMEYRA AYAR|K-15|10", "4|818|İCLAL ADAR|K-27|11", "5|789|MAKBULE YAVUZ|K-23|11", "6|535|MELİSA ÇALIŞKAN|K-24|10", "7|894|NARİN BAŞARAN|K-17|9", "8|810|NİSANUR CEYLAN|K-23|11", "9|392|NURSELİN BAKIR|K-27|11", "10|799|RANA ARSLAN|K-31|11", "11|551|SEMİLA KARAMAN|K-16|10", "12|552|SERAP SARISOY|K-24|10", "13|924|SÜMEYYE GÜLŞEN|K-14|9", "14|811|TUBANUR SUNA|K-26|11", "15|865|TUĞÇE ALTUN|K-26|11", "16|568|ZEHRA SARIÇAM|K-25|10"]],
-  ["K3", "Kız 3. dolap", "K", ["1|739|BENNUR DAMLI|K-31|12", "2|708|BEREN EZGİ ÇETİN|K-36|12", "3|746|DAMLA ADAR|K-31|12", "4|718|DİLEK BAŞKURT|K-37|12", "5|767|ECRİN GÜLGÜN|K-36|12", "6|747|ECRİN DEREN ALDEMİR|K-38|12", "7|704|ESİLA AYÇİÇEK|K-36|12", "8|773|ESLEM AYDIN|K-35|12", "9|693|ESMA KAÇAR|K-37|12", "10|707|GÜLSEREN KILINÇ|K-36|12", "11|763|ÖZNUR KILIÇ|K-37|12", "12|748|RANA TUTUŞ|K-38|12", "13|709|SEMANUR KÖSE|K-35|12", "14|756|ŞUĞRA ŞEN|K-38|12"]]
-];
-function hazirDolaplar() {
-  return HAZIR.map(([id, ad, cins, L]) => {
-    const ogr = L.map(s => { const [sira, no, a, oda, sinif, p] = s.split("|"); return { sira: +sira, no, ad: a, oda, sinif, pasif: p === "p" }; });
-    return { id, ad, cins, sut: 4, sat: Math.max(1, Math.ceil(Math.max(...ogr.map(o => o.sira)) / 4)), kose: null, ogr };
-  });
-}
+/* ---------- dolaplar: öğrenci listeleri herkese açık koda yazılmaz (sistemde dosyadan yüklenir, personele Apps Script ile gider) ---------- */
+const DOLAP_ADLARI = [["E1", "Erkek 1. dolap", "E"], ["E2", "Erkek 2. dolap", "E"], ["E3", "Erkek 3. dolap", "E"], ["K1", "Kız 1. dolap", "K"], ["K2", "Kız 2. dolap", "K"], ["K3", "Kız 3. dolap", "K"]];
+function hazirDolaplar() { return DOLAP_ADLARI.map(([id, ad, cins]) => ({ id, ad, cins, sut: 4, sat: 6, kose: null, ogr: [] })); }
 const KD = depo("scu-telefon-dolabi", () => ({ v: 1, dolaplar: hazirDolaplar(), izin: [], kontrol: [], ayar: { hassas: 1, eden: "" } }));
 const S = () => KD.S;
 
@@ -436,18 +427,15 @@ const EXT = { izin: null, izinT: 0, izinHata: "", foto: {}, pans: null };
 /* evci listesi: sistem içinde İzinler bölümünden; tek başına açıldığında doğrudan Google tablosundan */
 const GOMULU = () => { const P = UST(); try { return !!(P && P.__izinListe); } catch (e) { return false; } };
 const PAYLAS_ADRES = "https://gokmensky.github.io/scu-yonetim/dolap.html";
-const BAGK = "dolap-baglanti";
 const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64d = t => JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/")))));
-function bagTemiz(a) { if (!a || !(a.sheet || a.url)) return null; return { mod: a.mod === "script" ? "script" : "tablo", sheet: a.sheet || "", gid: a.gid || "", sayfa: a.sayfa || "IZINLER", url: a.url || "", anahtar: a.anahtar || "" }; }
-const GOMULU_BAG = /*__BAG__*/null;
-function bagOku() {
-  if (GOMULU_BAG && !localStorage.getItem(BAGK)) try { localStorage.setItem(BAGK, JSON.stringify(bagTemiz(b64d(GOMULU_BAG)))); } catch (e) { }
-  try { const h = /[#&]bag=([^&]+)/.exec(location.hash); if (h) { const j = bagTemiz(b64d(h[1])); if (j) { localStorage.setItem(BAGK, JSON.stringify(j)); try { history.replaceState(null, "", location.pathname); } catch (e) { } return j; } } } catch (e) { }
-  try { const j = bagTemiz(JSON.parse(localStorage.getItem(BAGK) || "null")); if (j) return j; } catch (e) { }
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/scu-izinler:ayar$/.test(k || "")) { const j = bagTemiz(JSON.parse(localStorage.getItem(k) || "null")); if (j) return j; } } } catch (e) { }
-  return null;
+/* personel oturumu (tek başına açılan uygulama): kişisel bağlantı #g=… ile gelir */
+const PK = "dolap-personel", EXTP = { ad: "", durum: "", mesaj: "" };
+function personelOku() {
+  try { const h = /[#&]g=([^&]+)/.exec(location.hash); if (h) { const j = b64d(h[1]); if (j && j.u && j.k) localStorage.setItem(PK, JSON.stringify({ u: j.u, k: j.k })); try { history.replaceState(null, "", location.pathname); } catch (e) { } } } catch (e) { }
+  try { const j = JSON.parse(localStorage.getItem(PK) || "null"); return j && j.u && j.k ? j : null; } catch (e) { return null; }
 }
+const listeVar = () => S().dolaplar.some(d => d.ogr && d.ogr.length);
 let IZA = {};
 function msDen(v) {
   if (v == null || v === "") return 0;
@@ -549,12 +537,25 @@ const HATA = {
 async function izinCek() {
   let L = null;
   if (GOMULU()) { const P = UST(); try { L = await P.__izinListe(); } catch (e) { L = null; } if (!Array.isArray(L)) EXT.izinHata = "İzinler bölümüne ulaşılamadı; son alınan liste kullanılıyor."; }
-  else { const bg = bagOku();
-    if (!bg) EXT.izinHata = "Evci listesi bağlantısı kurulmadı. İzinler sekmesinin altındaki Bağlantı bölümünden kurun.";
-    else { IZA = bg; try { const ham = IZA.mod === "script" ? await cekScript() : await cekTablo(); L = ham.map(norm).filter(r => r.no && r.cikis); }
-      catch (e) { EXT.izinHata = (HATA[e.message] || e.message || "Evci listesi alınamadı.") + " Son alınan liste kullanılıyor."; } } }
+  else { const pg = personelOku();
+    if (!pg) { EXTP.durum = EXTP.durum === "kapali" ? "kapali" : "giris"; EXT.izinHata = ""; }
+    else { try {
+        const d = await jsonp(cb => pg.u + (pg.u.includes("?") ? "&" : "?") + "kod=" + encodeURIComponent(pg.k) + "&callback=" + cb + "&_=" + Date.now());
+        if (d && d.ok) { EXTP.ad = d.ad || ""; EXTP.durum = "ok";
+          L = (d.izin || []).map(x => { const o = {}; Object.keys(x).forEach(k => o[ascii(k)] = x[k]); return norm(o); }).filter(r => r.no && r.cikis);
+          const pk = d.paket; if (pk && Array.isArray(pk.dolaplar) && pk.dolaplar.length) { const eski = {}; S().dolaplar.forEach(x => eski[x.id] = x.kose);
+            S().dolaplar = pk.dolaplar.map(x => Object.assign({}, x, { kose: eski[x.id] || null })); if (pk.okul) S().ayar.okul = pk.okul; S().ayar.liste = pk.at || 0; KD.yaz();
+            if (!S().dolaplar.some(x => x.id === U.dolapId)) U.dolapId = S().dolaplar[0].id; } }
+        else if (d && d.yetki === false) { erisimKapat(d.hata); return; }
+        else EXT.izinHata = (d && d.hata) || "Sunucu yanıt vermedi.";
+      } catch (e) { EXT.izinHata = (HATA[e.message] || "Sunucuya bağlanılamadı.") + " Son alınan liste kullanılıyor."; } } }
   if (Array.isArray(L)) { EXT.izin = L; EXT.izinT = Date.now(); EXT.izinHata = ""; try { localStorage.setItem("dolap-izin", JSON.stringify({ t: EXT.izinT, L })); } catch (e) { } }
-  else if (!EXT.izin) try { const c = JSON.parse(localStorage.getItem("dolap-izin") || "null"); if (c) { EXT.izin = c.L; EXT.izinT = c.t; } } catch (e) { }
+  else if (!EXT.izin && (GOMULU() || personelOku())) try { const c = JSON.parse(localStorage.getItem("dolap-izin") || "null"); if (c) { EXT.izin = c.L; EXT.izinT = c.t; } } catch (e) { }
+}
+/* idare erişimi kapattıysa: bu cihazdaki listeler ve izinler silinir */
+function erisimKapat(m) {
+  try { localStorage.removeItem(PK); localStorage.removeItem("dolap-izin"); } catch (e) { }
+  EXT.izin = null; EXTP.durum = "kapali"; EXTP.mesaj = m || "Erişiminiz kapatıldı."; S().dolaplar = hazirDolaplar(); S().izin = []; KD.yaz();
 }
 async function fotoCek() {
   const P = UST();
@@ -699,16 +700,20 @@ function taraBas() {
 
 /* ---------- ekranlar ---------- */
 function ciz() {
+  const tp = $("#tabPersonel"); if (tp) tp.hidden = !GOMULU(); if (U.tab === "personel" && !GOMULU()) U.tab = "kontrol";
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === U.tab)));
   const g = $("#govde");
   if (U.tab === "kontrol") g.innerHTML = kontrolHtml();
   else if (U.tab === "izin") g.innerHTML = izinHtml();
   else if (U.tab === "gecmis") g.innerHTML = gecmisHtml();
+  else if (U.tab === "personel" && GOMULU()) g.innerHTML = personelHtml();
   else g.innerHTML = dolapHtml();
   if (U.tab === "kontrol") { if (U.img) { const cv = $("#cv"); cv.width = U.W; cv.height = U.H; cvBagla(); requestAnimationFrame(() => ciz_cv()); } sonucCiz(); }
 }
 function bugunKontrol(id) { const t = bugun(); return S().kontrol.filter(k => k.dolap === id && iso(new Date(k.t)) === t).sort((a, b) => b.t - a.t)[0]; }
 function kontrolHtml() {
+  if (!GOMULU() && !listeVar()) return personelOku() && EXTP.durum !== "kapali" ? '<div class="panel"><h2>Dolap listeleri bekleniyor</h2><p>' + (EXTP.durum === "ok" ? "Bağlısınız ama idare henüz dolap listelerini göndermedi." : "Sunucuya bağlanılıyor… " + esc(EXT.izinHata || "")) + '</p><button class="btn" data-a="izinYenile">Yeniden dene</button></div>' : girisHtml();
+  if (GOMULU() && !listeVar()) return '<div class="panel"><h2>Dolap listeleri boş</h2><p>Öğrenci listeleri güvenlik için programın içine yazılmadı. <b>Dolaplar</b> sekmesinde <b>Dosyadan yükle</b> ile size gönderilen <b>dolap_listeleri.json</b> dosyasını yükleyin.</p><button class="btn pri" data-a="listeYukle">Dosyadan yükle</button></div>';
   const d = dol(), hs = S().ayar.hassas == null ? 1 : S().ayar.hassas;
   const ch = S().dolaplar.map(x => { const k = bugunKontrol(x.id); const n = k ? k.sonuc.filter(s => s.durum === "BIRAKMADI").length : 0;
     return '<button class="chip" data-a="dolapSec" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === d.id) + '">' + esc(x.ad) + (k ? ' <small>' + saat(k.t) + "</small>" + (n ? ' <span class="k">' + n + "</span>" : " ✓") : "") + "</button>"; }).join("");
@@ -756,18 +761,123 @@ function izinHtml() {
     (ak.length ? '<div class="tw"><table class="t"><thead><tr><th>Öğrenci</th><th>Tarih</th><th>Sebep</th><th></th></tr></thead><tbody>' + ak.map(z => "<tr><td><b>" + esc(z.ad) + '</b><br><small class="mut">No ' + esc(z.no) + "</small></td><td>" + izinTarih(z) + "</td><td>" + esc(z.sebep || "") + '</td><td><button class="btn sm dng" data-a="izinSil" data-id="' + z.id + '">Kaldır</button></td></tr>').join("") + "</tbody></table></div>" : '<p class="mut">Şu an elle verilmiş izin yok.</p>') +
     (es.length ? '<p class="hint">' + es.length + ' izin süresi doldu. <button class="btn sm" data-a="izinTemizle">Temizle</button></p>' : "") + "</div>" +
     '<div class="panel"><div class="row"><h2 style="margin:0">Şu an evci / çarşı izninde (' + dis.length + ')</h2><span class="sp"></span><button class="btn sm" data-a="izinYenile">Yenile</button></div><p class="hint" style="margin:0 0 6px">' + (GOMULU() ? "İzinler bölümündeki" : "Pansiyonun izin tablosundaki") + ' evci ve çarşı kayıtlarından gelir' + (EXT.izinT ? " · " + trZ(EXT.izinT) : "") + ".</p>" +
-    (dis.length ? dis.map(({ o, z }) => '<div class="kisi">' + fotoHtml(o.no, o.ad) + '<div class="bil"><b>' + esc(o.ad) + '</b><small>' + esc(o.dolap) + " göz " + o.sira + " · " + (z.tur === "CARSI" ? "Çarşı" : "Evci") + (z.donus ? " · dönüş " + trZ(z.donus) : "") + (z.gec ? " · <b>gecikti</b>" : "") + "</small></div></div>").join("") : '<p class="mut">' + (EXT.izin ? "Dolaplardaki öğrencilerden izinde olan yok." : "İzin listesi alınamadı.") + "</p>") + "</div>" + bagHtml();
+    (dis.length ? dis.map(({ o, z }) => '<div class="kisi">' + fotoHtml(o.no, o.ad) + '<div class="bil"><b>' + esc(o.ad) + '</b><small>' + esc(o.dolap) + " göz " + o.sira + " · " + (z.tur === "CARSI" ? "Çarşı" : "Evci") + (z.donus ? " · dönüş " + trZ(z.donus) : "") + (z.gec ? " · <b>gecikti</b>" : "") + "</small></div></div>").join("") : '<p class="mut">' + (EXT.izin ? "Dolaplardaki öğrencilerden izinde olan yok." : "İzin listesi alınamadı.") + "</p>") + "</div>" + (GOMULU() ? "" : hesapHtml());
 }
-function paylasLink() { const bg = bagOku(); const base = GOMULU() || !/^https?:/.test(location.protocol) ? PAYLAS_ADRES : location.href.split("#")[0]; return base + (bg ? "#bag=" + b64e(bg) : ""); }
-function bagHtml() {
-  const bg = bagOku() || { mod: "tablo", sheet: "", sayfa: "IZINLER", url: "", anahtar: "" }, sc = (U.bagMod || bg.mod) === "script";
-  const pay = '<h3>Arkadaşlara gönder</h3><p class="hint" style="margin:0 0 8px">Bu bağlantı Telefon dolabını tek başına açar; dolap listeleri ve evci listesi bağlantısı hazır gelir. Telefonda Safari’de açıp Paylaş → Ana Ekrana Ekle ile uygulama gibi kullanılır.' + (bg.anahtar ? " Bağlantı, izin tablosunun erişim anahtarını da taşır; yalnızca okul personeline gönderin." : "") + '</p><div class="row"><button class="btn pri" data-a="linkKopya">Bağlantıyı kopyala</button><a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;color:inherit" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("Telefon dolabı kontrol uygulaması: " + paylasLink()) + '">WhatsApp ile gönder</a><button class="btn" data-a="dosyaIndir">Tek dosya olarak indir</button></div>';
-  if (GOMULU()) return '<div class="panel">' + pay + "</div>";
-  return '<div class="panel"><h2>Bağlantı</h2><p class="hint" style="margin:0 0 8px">Evci ve çarşı izinleri pansiyonun Google tablosundaki IZINLER sayfasından okunur.</p>' +
-    '<div class="seg" id="bagTur"><button data-a="bagTur" data-v="tablo" aria-pressed="' + !sc + '">Tablo bağlantısı</button><button data-a="bagTur" data-v="script" aria-pressed="' + sc + '">Apps Script</button></div>' +
-    '<div style="display:grid;gap:8px;margin-top:10px">' + (sc ? '<label class="f">Apps Script adresi (/exec)<input type="text" id="bUrl" value="' + esc(bg.url) + '"></label><label class="f">Erişim anahtarı<input type="text" id="bAnahtar" value="' + esc(bg.anahtar) + '"></label>'
-      : '<label class="f">Google tablo bağlantısı<input type="text" id="bSheet" placeholder="https://docs.google.com/spreadsheets/d/…" value="' + esc(bg.sheet) + '"></label><label class="f">Sayfa adı<input type="text" id="bSayfa" value="' + esc(bg.sayfa || "IZINLER") + '"></label>') +
-    '<label class="f">Okul adı (çıktılarda)<input type="text" id="bOkul" value="' + esc(S().ayar.okul || VARS_OKUL) + '"></label></div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="bagKaydet">Kaydet ve dene</button></div>' + pay + "</div>";
+function hesapHtml() {
+  if (personelOku() && EXTP.durum !== "kapali") return '<div class="panel"><h2>Hesap</h2><p style="margin:0 0 10px">' + (EXTP.ad ? "<b>" + esc(EXTP.ad) + "</b> olarak bağlısınız." : "Bağlısınız.") + (S().ayar.liste ? " Dolap listeleri " + esc(trZ(S().ayar.liste)) + " tarihli." : "") + '</p><button class="btn dng" data-a="cikis">Bu cihazda çıkış yap</button></div>';
+  return girisHtml();
+}
+function girisHtml() {
+  return '<div class="panel"><h2>Giriş</h2>' + (EXTP.durum === "kapali" ? '<p class="hata">' + esc(EXTP.mesaj) + "</p>" : "") +
+    '<p class="hint" style="margin:0 0 8px">Bu uygulama, pansiyon idaresinin size WhatsApp ile gönderdiği <b>kişisel bağlantı</b> açılınca çalışır. Bağlantı açılmıyorsa bilgileri buraya yazın.</p>' +
+    '<div style="display:grid;gap:8px"><label class="f">Sunucu adresi<input type="text" id="gUrl" placeholder="https://script.google.com/macros/s/…/exec"></label><label class="f">Kişisel kod<input type="text" id="gKod" autocomplete="off" autocapitalize="off"></label></div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="giris">Giriş yap</button></div></div>';
+}
+
+/* ---------- personel yetkileri (yalnızca sistem içinde) ---------- */
+const YB_HARF = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const rasgele = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, x => YB_HARF[x % YB_HARF.length]).join(""); };
+const yon = () => { if (!S().ayar.yon) { let t = "", s = "IZINLER"; try { const a = JSON.parse(localStorage.getItem("scu-izinler:ayar") || "null"); if (a) { t = a.sheet || ""; s = a.sayfa || s; } } catch (e) { } S().ayar.yon = { url: "", anahtar: "", tablo: t, sayfa: s }; } return S().ayar.yon; };
+const telWa = t => { let d = String(t || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "9" + d; else if (d.length === 10) d = "90" + d; return d; };
+const kisiLink = k => PAYLAS_ADRES + "#g=" + b64e({ u: yon().url, k });
+const waMetin = y => "Merhaba " + y.ad + ", pansiyon telefon dolabı kontrol uygulamasının size özel bağlantısı:\n" + kisiLink(y.kod) + "\n\nTelefonda açtıktan sonra Paylaş → Ana Ekrana Ekle ile uygulama gibi kullanabilirsiniz. Bağlantıyı başkasıyla paylaşmayın.";
+async function yCagir(islem, ek) {
+  const y = yon(); if (!y.url || !y.anahtar) throw new Error("Önce aşağıdaki kurulumu tamamlayın.");
+  const q = Object.assign({ islem, key: y.anahtar }, ek || {}), qs = Object.keys(q).map(k => k + "=" + encodeURIComponent(q[k])).join("&");
+  let d; try { d = await jsonp(cb => y.url + (y.url.includes("?") ? "&" : "?") + qs + "&callback=" + cb + "&_=" + Date.now()); } catch (e) { throw new Error(HATA[e.message] || "Sunucuya bağlanılamadı. Adresin /exec ile bittiğini ve erişimin “Herkes” olduğunu kontrol edin."); }
+  if (!d || !d.ok) throw new Error((d && d.hata) || "Sunucu yanıt vermedi."); return d;
+}
+async function yListeYukle(sessiz) { try { const d = await yCagir("liste"); U.yListe = d.liste || []; U.yHata = ""; } catch (e) { U.yHata = e.message; if (!sessiz) toast(e.message); } if (U.tab === "personel") ciz(); }
+async function yayinla() {
+  const y = yon(), paket = { okul: KURUM().okul || "", at: Date.now(), dolaplar: S().dolaplar.map(d => ({ id: d.id, ad: d.ad, cins: d.cins, sat: d.sat, sut: d.sut, ogr: d.ogr })) };
+  const u = y.url + (y.url.includes("?") ? "&" : "?") + "islem=dolap&key=" + encodeURIComponent(y.anahtar), govde = JSON.stringify(paket);
+  let ok = false;
+  try { const r = await fetch(u, { method: "POST", body: govde }); const j = await r.json(); ok = !!j.ok; } catch (e) { }
+  if (!ok) { try { await fetch(u, { method: "POST", mode: "no-cors", body: govde }); const d = await yCagir("dene"); ok = d.listeAt === paket.at; } catch (e) { } }
+  if (ok) { S().ayar.yayin = paket.at; KD.yaz(); } return ok;
+}
+function kodYaz() {
+  const y = yon();
+  return [
+    "// SCU Yönetim – Telefon dolabı köprüsü",
+    "// Yetkili personel kişisel koduyla evci/çarşı izinlerini ve dolap listelerini alır; yönetici anahtarıyla personel eklenir, kapatılır.",
+    'const YONETICI_ANAHTAR = "' + y.anahtar + '";',
+    'const TABLO_ID = "' + (sheetId(y.tablo) || "BURAYA-TABLO-KIMLIGI") + '";',
+    'const IZIN_SAYFA = "' + (y.sayfa || "IZINLER") + '";',
+    'const ALANLAR = ["ID","TUR","OKULNO","AD","SINIF","CINSIYET","CIKIS_MS","DONUS_MS","CIKIS","DONUS","ACIKLAMA","DURUM","GEC_DONUS_MS","GELIS_MS"];',
+    'const YB = ["AD","TELEFON","KOD","AKTIF","EKLENME","SON_GIRIS"];',
+    "",
+    "function tablo() { return SpreadsheetApp.openById(TABLO_ID); }",
+    "function sayfa(ad, bas) { var ss = tablo(), sh = ss.getSheetByName(ad); if (!sh) { sh = ss.insertSheet(ad); if (bas) sh.appendRow(bas); } return sh; }",
+    "function zaman(v) { return v instanceof Date ? v.getTime() : (v || 0); }",
+    "function yetkililer() {",
+    '  var v = sayfa("YETKILI", YB).getDataRange().getValues(); v.shift();',
+    "  var L = [];",
+    "  v.forEach(function (r, i) { if (String(r[2]).trim()) L.push({ satir: i + 2, ad: String(r[0]), tel: String(r[1]).replace(/^'/, \"\"), kod: String(r[2]).trim(),",
+    '    aktif: r[3] === true || /^(EVET|E|1|TRUE)$/i.test(String(r[3]).trim()), eklenme: zaman(r[4]), son: zaman(r[5]) }); });',
+    "  return L;",
+    "}",
+    "function izinler() {",
+    "  var sh = tablo().getSheetByName(IZIN_SAYFA); if (!sh) return [];",
+    "  var v = sh.getDataRange().getValues(), bas = v.shift().map(function (h) { return String(h).trim().toUpperCase(); });",
+    '  return v.filter(function (r) { return r.join("") !== ""; }).map(function (r) {',
+    "    var o = {}; ALANLAR.forEach(function (a) { var i = bas.indexOf(a); if (i >= 0) o[a] = r[i] instanceof Date ? r[i].getTime() : r[i]; }); return o;",
+    "  });",
+    "}",
+    'function paketOku() { var sh = tablo().getSheetByName("TELEFON_DOLAP"); if (!sh || !sh.getLastRow()) return null;',
+    '  try { return JSON.parse(sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(function (r) { return r[0]; }).join("")); } catch (e) { return null; } }',
+    'function paketYaz(s) { JSON.parse(s); var sh = sayfa("TELEFON_DOLAP"); sh.clear(); var p = [];',
+    "  for (var i = 0; i < s.length; i += 40000) p.push([s.slice(i, i + 40000)]);",
+    "  sh.getRange(1, 1, p.length, 1).setValues(p); try { sh.hideSheet(); } catch (e) { } }",
+    "function isle(p, govde) {",
+    "  if (p.kod) {",
+    "    var y = yetkililer().filter(function (x) { return x.kod === String(p.kod) && x.aktif; })[0];",
+    '    if (!y) return { ok: false, yetki: false, hata: "Erişiminiz yok ya da idare tarafından kapatıldı." };',
+    '    sayfa("YETKILI", YB).getRange(y.satir, 6).setValue(new Date());',
+    "    return { ok: true, ad: y.ad, izin: izinler(), paket: paketOku(), at: Date.now() };",
+    "  }",
+    '  if (!p.key || p.key !== YONETICI_ANAHTAR) return { ok: false, hata: "Yönetici anahtarı hatalı." };',
+    '  var sh = sayfa("YETKILI", YB), L = yetkililer(), bul = function () { return L.filter(function (x) { return x.kod === String(p.hedef); })[0]; };',
+    '  if (p.islem === "liste") return { ok: true, liste: L };',
+    '  if (p.islem === "ekle") { if (!p.yeni) return { ok: false, hata: "Kod yok." }; sh.appendRow([String(p.ad || ""), "\'" + String(p.tel || ""), String(p.yeni), "EVET", new Date(), ""]); return { ok: true, liste: yetkililer() }; }',
+    '  if (p.islem === "durum") { var a = bul(); if (!a) return { ok: false, hata: "Kişi bulunamadı." }; sh.getRange(a.satir, 4).setValue(p.aktif === "1" ? "EVET" : "HAYIR"); return { ok: true, liste: yetkililer() }; }',
+    '  if (p.islem === "sil") { var b = bul(); if (!b) return { ok: false, hata: "Kişi bulunamadı." }; sh.deleteRow(b.satir); return { ok: true, liste: yetkililer() }; }',
+    '  if (p.islem === "dolap") { if (!govde) return { ok: false, hata: "Liste gelmedi." }; paketYaz(govde); return { ok: true }; }',
+    '  if (p.islem === "dene") { var pk = paketOku(); return { ok: true, izin: izinler().length, listeAt: pk ? pk.at : 0 }; }',
+    '  return { ok: false, hata: "Bilinmeyen işlem." };',
+    "}",
+    "function cevap(o, cb) {",
+    "  var json = JSON.stringify(o); cb = String(cb || \"\");",
+    "  if (/^[A-Za-z_$][\\w$]*$/.test(cb)) return ContentService.createTextOutput(cb + \"(\" + json + \");\").setMimeType(ContentService.MimeType.JAVASCRIPT);",
+    "  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);",
+    "}",
+    "function calis(e, govde) { var p = (e && e.parameter) || {}, k = LockService.getScriptLock(), o;",
+    "  try { k.waitLock(20000); o = isle(p, govde); } catch (err) { o = { ok: false, hata: String(err && err.message || err) }; } finally { try { k.releaseLock(); } catch (x) { } }",
+    "  return cevap(o, p.callback); }",
+    "function doGet(e) { return calis(e, null); }",
+    "function doPost(e) { return calis(e, e && e.postData ? e.postData.contents : null); }"
+  ].join("\n");
+}
+function yAyarAl() { const y = yon(), v = id => $(id) ? $(id).value.trim() : null; if (v("#yTablo") != null) y.tablo = v("#yTablo"); if (v("#ySayfa")) y.sayfa = v("#ySayfa"); if (v("#yUrl") != null) y.url = v("#yUrl"); KD.yaz(); }
+function personelHtml() {
+  const y = yon(), kur = !!(y.url && y.anahtar), L = U.yListe || [];
+  const degisti = (S().ayar.degisti || 0) > (S().ayar.yayin || 0);
+  let h = "";
+  if (kur) {
+    h += '<div class="panel"><div class="row"><h2 style="margin:0">Yetkili personel (' + L.length + ')</h2><span class="sp"></span><button class="btn sm" data-a="yYenile">Yenile</button></div>' +
+      '<p class="hint" style="margin:4px 0 8px">Buradaki her kişiye kendi bağlantısı gider. Kapattığınız ya da sildiğiniz kişi, uygulamayı bir sonraki açışında evci listesine ve dolap listelerine ulaşamaz; telefonundaki listeler de silinir.</p>' +
+      (U.yHata ? '<p class="hata">' + esc(U.yHata) + "</p>" : "") +
+      (L.length ? L.map(p => '<div class="kisi y"><span class="ft">' + esc(String(p.ad || "?").split(" ").map(x => x[0]).slice(0, 2).join("")) + '</span><div class="bil"><b>' + esc(p.ad) + ' <span class="etk ' + (p.aktif ? "d-BIRAKTI" : "d-BIRAKMADI") + '">' + (p.aktif ? "Açık" : "Kapalı") + "</span></b><small>" + esc(p.tel) + " · " + (p.son ? "son giriş " + trZ(p.son) : "henüz girmedi") + '</small></div><div class="eyl">' +
+        (p.aktif ? '<a class="btn sm pri" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + telWa(p.tel) + "?text=" + encodeURIComponent(waMetin(p)) + '">WhatsApp</a><button class="btn sm" data-a="yLink" data-k="' + esc(p.kod) + '">Bağlantı</button>' : "") +
+        '<button class="btn sm" data-a="yDurum" data-k="' + esc(p.kod) + '" data-v="' + (p.aktif ? "0" : "1") + '">' + (p.aktif ? "Kapat" : "Aç") + '</button><button class="btn sm dng" data-a="ySil" data-k="' + esc(p.kod) + '" data-ad="' + esc(p.ad) + '">Sil</button></div></div>').join("") : '<p class="mut">' + (U.yListe ? "Henüz yetkili personel yok." : "Liste alınıyor…") + "</p>") +
+      '<h3>Personel ekle</h3><div class="row"><label class="f" style="flex:1;min-width:160px">Adı soyadı<input type="text" id="yAd"></label><label class="f" style="flex:1;min-width:140px">Telefon<input type="tel" id="yTel" placeholder="05xx xxx xx xx"></label></div><div class="row" style="margin-top:8px"><button class="btn pri" data-a="yEkle">Ekle</button></div></div>' +
+      '<div class="panel"><h2>Dolap listelerini personele gönder</h2><p style="margin:0 0 8px">' + (S().ayar.yayin ? "Son gönderim: <b>" + trZ(S().ayar.yayin) + "</b>." : "Listeler henüz gönderilmedi.") + (degisti ? ' <span class="hata">Listelerde gönderilmemiş değişiklik var.</span>' : "") + '</p><button class="btn pri" data-a="yYayinla">Listeleri gönder</button><p class="hint">Personel uygulaması her açılışta en son gönderilen listeyi alır. Öğrenci fotoğrafları gönderilmez.</p></div>';
+  }
+  h += '<div class="panel"><details' + (kur ? "" : " open") + '><summary style="cursor:pointer;font-weight:700;font-size:18px">Kurulum (bir kez, bilgisayardan)</summary>' +
+    '<ol style="padding-left:20px;margin:10px 0"><li>Aşağıya izin tablosunun bağlantısını yazın (IZINLER sayfasının olduğu tablo).</li><li><b>script.google.com</b> → <b>Yeni proje</b>. İçindeki her şeyi silip <b>Kodu kopyala</b> ile aldığınız kodu yapıştırın, kaydedin.</li><li><b>Dağıt → Yeni dağıtım</b> → tür: <b>Web uygulaması</b>; yürütme: <b>Ben</b>; erişim: <b>Herkes</b> → Dağıt, izinleri onaylayın.</li><li>Verilen <b>…/exec</b> adresini aşağıya yapıştırıp <b>Kaydet ve dene</b>’ye basın.</li></ol>' +
+    '<div style="display:grid;gap:8px"><label class="f">İzin tablosunun bağlantısı<input type="text" id="yTablo" value="' + esc(y.tablo) + '" placeholder="https://docs.google.com/spreadsheets/d/…"></label><label class="f">İzin sayfasının adı<input type="text" id="ySayfa" value="' + esc(y.sayfa || "IZINLER") + '"></label>' +
+    '<label class="f">Yönetici anahtarı (kodun içine yazılır, kimseyle paylaşmayın)<input type="text" id="yAnahtar" readonly value="' + esc(y.anahtar) + '"></label><label class="f">Web uygulaması adresi<input type="text" id="yUrl" value="' + esc(y.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></label></div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn" data-a="yKodKopya">Kodu kopyala</button><button class="btn pri" data-a="yKur">Kaydet ve dene</button><span class="sp"></span><button class="btn sm dng" data-a="yAnahtarYeni">Yeni anahtar</button></div><p class="hint">Yeni anahtar üretirseniz kodu yeniden yapıştırıp “Dağıtımları yönet → Düzenle → Yeni sürüm” ile güncellemeniz gerekir. Personel bağlantıları değişmez.</p></details></div>';
+  return h;
 }
 const izinTarih = z => z.bit === z.bas ? trT(z.bas) : z.bit ? trT(z.bas) + " – " + trT(z.bit) : trT(z.bas) + " – süresiz";
 function izinDlg(no) {
@@ -804,12 +914,12 @@ function kayitGor(id) {
 /* ---------- dolaplar ---------- */
 function dolapHtml() {
   const d = dol();
-  return '<div class="panel"><div class="chips">' + S().dolaplar.map(x => '<button class="chip" data-a="dolapSec" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === d.id) + '">' + esc(x.ad) + "</button>").join("") + '<button class="chip" data-a="dolapEkle">+ Yeni dolap</button></div></div>' +
+  return (!GOMULU() && personelOku() ? '<div class="panel adim" style="margin-bottom:14px">Listeler idareden gelir. Burada yaptığınız değişiklikler bir sonraki açılışta idarenin listesiyle değiştirilir.</div>' : "") + '<div class="panel"><div class="chips">' + S().dolaplar.map(x => '<button class="chip" data-a="dolapSec" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === d.id) + '">' + esc(x.ad) + "</button>").join("") + '<button class="chip" data-a="dolapEkle">+ Yeni dolap</button></div></div>' +
     '<div class="panel"><div class="row"><label class="f" style="flex:1;min-width:180px">Dolap adı<input type="text" data-dl="ad" value="' + esc(d.ad) + '"></label><label class="f">Bölüm<select data-dl="cins"><option value="E"' + (d.cins === "E" ? " selected" : "") + '>Erkek</option><option value="K"' + (d.cins === "K" ? " selected" : "") + '>Kız</option></select></label><label class="f">Satır<input type="number" min="1" max="12" data-dl="sat" value="' + d.sat + '" style="width:76px"></label><label class="f">Sütun<input type="number" min="1" max="8" data-dl="sut" value="' + d.sut + '" style="width:76px"></label></div>' +
     '<p class="hint">Satır × sütun, fotoğrafta taranacak göz sayısıdır (' + d.sat * d.sut + ' göz). Göz numarası soldan sağa, yukarıdan aşağı artar. Pasif işaretli öğrenci kontrolde sayılmaz.</p>' +
     '<div class="tw" style="margin-top:10px"><table class="t ed"><thead><tr><th style="width:62px">Göz</th><th style="width:84px">No</th><th>Adı soyadı</th><th style="width:76px">Oda</th><th style="width:62px">Sınıf</th><th style="width:50px">Pasif</th><th style="width:40px"></th></tr></thead><tbody>' +
     d.ogr.slice().sort((a, b) => a.sira - b.sira).map(o => { const i = d.ogr.indexOf(o); return '<tr class="' + (o.pasif ? "pas" : "") + '"><td><input type="number" min="1" data-o="' + i + '" data-k="sira" value="' + o.sira + '"></td><td><input type="text" inputmode="numeric" data-o="' + i + '" data-k="no" value="' + esc(o.no) + '"></td><td><input type="text" data-o="' + i + '" data-k="ad" value="' + esc(o.ad) + '"></td><td><input type="text" data-o="' + i + '" data-k="oda" value="' + esc(o.oda) + '"></td><td><input type="text" data-o="' + i + '" data-k="sinif" value="' + esc(o.sinif) + '"></td><td style="text-align:center"><input type="checkbox" data-o="' + i + '" data-k="pasif"' + (o.pasif ? " checked" : "") + '></td><td><button class="btn sm dng" data-a="ogrSil" data-i="' + i + '" aria-label="Sil">✕</button></td></tr>'; }).join("") +
-    '</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-a="ogrEkle">+ Öğrenci ekle</button><button class="btn" data-a="pansGuncelle">Pansiyon listesinden ad/oda güncelle</button><span class="sp"></span><button class="btn" data-a="yazdirListe">Dolap listesini yazdır</button><button class="btn dng" data-a="dolapSil">Dolabı sil</button></div></div>';
+    '</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-a="ogrEkle">+ Öğrenci ekle</button><button class="btn" data-a="pansGuncelle">Pansiyon listesinden ad/oda güncelle</button><span class="sp"></span><button class="btn" data-a="listeYukle">Dosyadan yükle</button><button class="btn" data-a="listeKaydet">Dosyaya kaydet</button><button class="btn" data-a="yazdirListe">Dolap listesini yazdır</button><button class="btn dng" data-a="dolapSil">Dolabı sil</button></div></div>';
 }
 
 /* ---------- çıktı ---------- */
@@ -862,21 +972,23 @@ const A = {
     KD.yaz(); const n = k.sonuc.filter(s => s.durum === "BIRAKMADI").length; toast("Kaydedildi · " + n + " öğrenci telefonunu bırakmadı."); ciz(); },
   yazdirAnlik: () => { const k = anlikKayit(); cikti("Telefon_Dolabi_" + k.dolapAd.replace(/\W+/g, "_"), kontrolCikti(k)); },
   kayitGor: b => kayitGor(b.dataset.id),
-  bagTur: b => { U.bagMod = b.dataset.v; ciz(); },
-  bagKaydet: async b => { const bg = bagOku() || { mod: "tablo" }, v = id => ($(id) ? $(id).value.trim() : null);
-    const yeni = { mod: U.bagMod || bg.mod || "tablo", sheet: v("#bSheet") != null ? v("#bSheet") : bg.sheet, sayfa: v("#bSayfa") || bg.sayfa || "IZINLER", url: v("#bUrl") != null ? v("#bUrl") : bg.url, anahtar: v("#bAnahtar") != null ? v("#bAnahtar") : bg.anahtar, gid: "" };
-    S().ayar.okul = v("#bOkul") || VARS_OKUL; KD.yaz(); $("#okulAd").textContent = S().ayar.okul;
-    try { localStorage.setItem(BAGK, JSON.stringify(yeni)); } catch (e) { }
-    b.disabled = true; b.textContent = "Deneniyor…"; await izinCek(); ciz(); toast(EXT.izinHata ? EXT.izinHata : "Bağlandı · " + EXT.izin.length + " izin kaydı alındı."); },
-  linkKopya: async () => { const t = paylasLink(); try { await navigator.clipboard.writeText(t); toast("Bağlantı kopyalandı."); } catch (e) { dlgAc('<header><h3>Bağlantı</h3></header><div class="gv"><textarea readonly style="min-height:110px" onclick="this.select()">' + esc(t) + '</textarea><p class="hint">Metni basılı tutup kopyalayın.</p></div><footer><button class="btn" data-x="1">Kapat</button></footer>'); } },
-  dosyaIndir: async () => { let h = "";
-    try { const r = await fetch(PAYLAS_ADRES, { cache: "no-store" }); if (r.ok) h = await r.text(); } catch (e) { }
-    if (!h) { toast("Dosya alınamadı; internet bağlantısını kontrol edin."); return; }
-    const bg = bagOku(); if (bg) h = h.replace("/*__BAG__*/null", JSON.stringify(b64e(bg)));
-    const ad = "Telefon_Dolabi.html";
-    let dl = null; try { if (window.claude && window.claude.use) dl = await window.claude.use("downloads"); } catch (e) { }
-    if (dl) { try { await dl.save({ filename: ad, data: h }); return; } catch (e) { } }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([h], { type: "text/html" })); a.download = ad; document.body.appendChild(a); a.click(); a.remove(); toast(ad + " indirildi."); },
+  giris: async () => { const u = ($("#gUrl").value || "").trim(), k = ($("#gKod").value || "").trim(); if (!/^https:\/\/script\.google/.test(u) || !k) { toast("Adresi ve kodu eksiksiz yazın."); return; }
+    localStorage.setItem(PK, JSON.stringify({ u, k })); EXTP.durum = ""; await izinCek(); ciz(); toast(EXTP.durum === "ok" ? "Giriş yapıldı." : EXTP.mesaj || EXT.izinHata || "Bağlanılamadı."); },
+  cikis: async () => { if (!await onay("Bu cihazda çıkış yapılsın mı? Dolap listeleri bu cihazdan silinir.", "Çıkış yap")) return; erisimKapat("Çıkış yapıldı."); ciz(); },
+  listeYukle: () => $("#listeDosya").click(),
+  listeKaydet: () => { const j = JSON.stringify({ app: "scu-dolap-liste", v: 1, at: new Date().toISOString(), dolaplar: S().dolaplar.map(d => Object.assign({}, d, { kose: null })) }, null, 1);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([j], { type: "application/json" })); a.download = "dolap_listeleri.json"; document.body.appendChild(a); a.click(); a.remove(); },
+  yYenile: () => yListeYukle(),
+  yKodKopya: async () => { yAyarAl(); if (!yon().anahtar) { yon().anahtar = rasgele(24); KD.yaz(); } const t = kodYaz(); try { await navigator.clipboard.writeText(t); toast("Kod kopyalandı. Apps Script’e yapıştırın."); } catch (e) { dlgAc('<header><h3>Apps Script kodu</h3><button class="btn sm" data-x="1">Kapat</button></header><div class="gv"><textarea readonly style="min-height:320px;font:12px/1.4 monospace" onclick="this.select()">' + esc(t) + "</textarea></div>", true); } ciz(); },
+  yKur: async b => { yAyarAl(); if (!yon().anahtar) { toast("Önce Kodu kopyala’ya basın."); return; } b.disabled = true; b.textContent = "Deneniyor…";
+    try { const d = await yCagir("dene"); toast("Bağlandı · izin tablosunda " + d.izin + " kayıt var."); await yListeYukle(true); } catch (e) { toast(e.message); } ciz(); },
+  yAnahtarYeni: async () => { if (!await onay("Yeni yönetici anahtarı üretilsin mi? Apps Script kodunu yeniden yapıştırıp yeni sürüm dağıtmanız gerekir.", "Üret")) return; yon().anahtar = rasgele(24); KD.yaz(); ciz(); },
+  yEkle: async b => { const ad = trU(($("#yAd").value || "").trim()), tel = ($("#yTel").value || "").trim(); if (!ad || telWa(tel).length < 11) { toast("Ad ve geçerli bir telefon girin."); return; }
+    b.disabled = true; try { const d = await yCagir("ekle", { ad, tel, yeni: rasgele(12) }); U.yListe = d.liste; toast(ad + " eklendi. WhatsApp düğmesiyle bağlantısını gönderin."); } catch (e) { toast(e.message); } ciz(); },
+  yDurum: async b => { try { const d = await yCagir("durum", { hedef: b.dataset.k, aktif: b.dataset.v }); U.yListe = d.liste; toast(b.dataset.v === "1" ? "Erişim açıldı." : "Erişim kapatıldı."); } catch (e) { toast(e.message); } ciz(); },
+  ySil: async b => { if (!await onay(b.dataset.ad + " yetkili listesinden silinsin mi? Bağlantısı artık çalışmaz.", "Sil")) return; try { const d = await yCagir("sil", { hedef: b.dataset.k }); U.yListe = d.liste; } catch (e) { toast(e.message); } ciz(); },
+  yLink: async b => { const t = kisiLink(b.dataset.k); try { await navigator.clipboard.writeText(t); toast("Bağlantı kopyalandı."); } catch (e) { dlgAc('<header><h3>Kişisel bağlantı</h3></header><div class="gv"><textarea readonly style="min-height:110px" onclick="this.select()">' + esc(t) + '</textarea></div><footer><button class="btn" data-x="1">Kapat</button></footer>'); } },
+  yYayinla: async b => { if (!listeVar()) { toast("Önce dolap listelerini yükleyin."); return; } b.disabled = true; b.textContent = "Gönderiliyor…"; const ok = await yayinla(); toast(ok ? "Listeler personele gönderildi." : "Gönderilemedi; kurulumu ve interneti kontrol edin."); ciz(); },
   yazdirKayit: b => { const k = S().kontrol.find(x => x.id === b.dataset.id); if (k) cikti("Telefon_Dolabi_Tutanak", kontrolCikti(k)); },
   kayitSil: async b => { if (!await onay("Bu kontrol kaydı silinsin mi?", "Sil")) return; S().kontrol = S().kontrol.filter(x => x.id !== b.dataset.id); KD.yaz(); dlgKapat(); ciz(); },
   yazdirGecmis: () => { const K = S().kontrol.filter(k => { const g = iso(new Date(k.t)); return g >= U.gecBas && g <= U.gecBit && (!U.gid || k.dolap === U.gid); }).sort((a, b) => a.t - b.t), ogr = {};
@@ -885,8 +997,8 @@ const A = {
     cikti("Telefon_Birakmayanlar", ust("TELEFONUNU BIRAKMAYAN ÖĞRENCİLER", trT(U.gecBas) + " – " + trT(U.gecBit) + " · " + K.length + " kontrol") + '<table><thead><tr><th class="n">S.No</th><th class="n">No</th><th>Adı soyadı</th><th>Oda</th><th class="n">Sınıf</th><th class="n">Kez</th><th>Tarihler</th></tr></thead><tbody>' + (OL.map((o, i) => '<tr><td class="n">' + (i + 1) + '</td><td class="n">' + esc(o.s.no) + "</td><td>" + esc(o.s.ad) + "</td><td>" + esc(o.s.oda) + '</td><td class="n">' + esc(o.s.sinif) + '</td><td class="n"><b>' + o.n + "</b></td><td>" + esc(o.g.join(", ")) + "</td></tr>").join("") || '<tr><td colspan="7">Kayıt yok</td></tr>') + "</tbody></table>" + imza(S().ayar.eden)); },
   yazdirIzin: () => { const g = bugun(), L = S().izin.filter(z => !z.bit || z.bit >= g); cikti("Telefon_Izinleri", ust("TELEFON İZNİ VERİLEN ÖĞRENCİLER", trT(g)) + '<table><thead><tr><th class="n">No</th><th>Adı soyadı</th><th>Tarih</th><th>Sebep</th></tr></thead><tbody>' + (L.map(z => '<tr><td class="n">' + esc(z.no) + "</td><td>" + esc(z.ad) + "</td><td>" + izinTarih(z) + "</td><td>" + esc(z.sebep || "") + "</td></tr>").join("") || '<tr><td colspan="4">İzin yok</td></tr>') + "</tbody></table>" + imza(S().ayar.eden)); },
   yazdirListe: () => { const d = dol(); cikti(d.ad.replace(/\W+/g, "_"), ust(trU(d.ad) + " LİSTESİ") + '<table><thead><tr><th>Dolap</th><th class="n">Göz</th><th class="n">Öğrenci No</th><th>Adı soyadı</th><th>Fotoğraf</th><th>Oda No</th><th class="n">Sınıf</th></tr></thead><tbody>' + d.ogr.filter(o => !o.pasif).sort((a, b) => a.sira - b.sira).map(o => "<tr><td>" + esc(d.ad) + '</td><td class="n">' + o.sira + '</td><td class="n">' + esc(o.no) + "</td><td>" + esc(o.ad) + '</td><td class="f">' + (EXT.foto[o.no] ? '<img src="' + EXT.foto[o.no] + '">' : "") + "</td><td>" + esc(o.oda) + '</td><td class="n">' + esc(o.sinif) + "</td></tr>").join("") + "</tbody></table>"); },
-  ogrEkle: () => { const d = dol(), m = d.ogr.reduce((a, o) => Math.max(a, o.sira), 0); d.ogr.push({ sira: m + 1, no: "", ad: "", oda: "", sinif: "", pasif: false }); if (m + 1 > d.sat * d.sut) d.sat = Math.ceil((m + 1) / d.sut); KD.yaz(); ciz(); },
-  ogrSil: async b => { const d = dol(), o = d.ogr[+b.dataset.i]; if (!o || !await onay((o.ad || "Bu satır") + " dolap listesinden silinsin mi?", "Sil")) return; d.ogr.splice(+b.dataset.i, 1); KD.yaz(); ciz(); },
+  ogrEkle: () => { const d = dol(), m = d.ogr.reduce((a, o) => Math.max(a, o.sira), 0); d.ogr.push({ sira: m + 1, no: "", ad: "", oda: "", sinif: "", pasif: false }); if (m + 1 > d.sat * d.sut) d.sat = Math.ceil((m + 1) / d.sut); S().ayar.degisti = Date.now(); KD.yaz(); ciz(); },
+  ogrSil: async b => { const d = dol(), o = d.ogr[+b.dataset.i]; if (!o || !await onay((o.ad || "Bu satır") + " dolap listesinden silinsin mi?", "Sil")) return; d.ogr.splice(+b.dataset.i, 1); S().ayar.degisti = Date.now(); KD.yaz(); ciz(); },
   dolapEkle: () => { const n = S().dolaplar.length + 1, id = "D" + kimlik(); S().dolaplar.push({ id, ad: "Yeni dolap " + n, cins: "E", sut: 4, sat: 6, kose: null, ogr: [] }); U.dolapId = id; KD.yaz(); ciz(); },
   dolapSil: async () => { const d = dol(); if (S().dolaplar.length < 2) { toast("En az bir dolap kalmalı."); return; } if (!await onay(d.ad + " ve listesi silinsin mi? Geçmiş kontroller kalır.", "Sil")) return; S().dolaplar = S().dolaplar.filter(x => x !== d); U.dolapId = S().dolaplar[0].id; KD.yaz(); ciz(); },
   pansGuncelle: async () => { await fotoCek(); if (!EXT.pans) { toast("Pansiyon öğrencileri bölümünde liste bulunamadı."); return; } const m = {}; EXT.pans.forEach(o => m[String(o.no)] = o); let n = 0, yok = [];
@@ -896,20 +1008,27 @@ const A = {
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) { const f = A[b.dataset.a]; if (f) { e.preventDefault(); f(b); } return; }
   const t = e.target.closest("tr[data-k]"); if (t) kayitGor(t.dataset.k); });
-$("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (b) { U.tab = b.dataset.t; ciz(); } });
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (b) { U.tab = b.dataset.t; ciz(); if (U.tab === "personel" && yon().url && yon().anahtar) yListeYukle(true); } });
 $("#foto").addEventListener("change", e => { fotoYukle(e.target.files[0]); e.target.value = ""; });
 $("#fotoGaleri").addEventListener("change", e => { fotoYukle(e.target.files[0]); e.target.value = ""; });
+$("#listeDosya").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let j; try { j = JSON.parse(await f.text()); } catch (x) { toast("Dosya okunamadı."); return; }
+  const L = j && j.app === "scu-dolap-liste" ? j.dolaplar : j && j.app === "scu-dolap" && j.durum ? j.durum.dolaplar : null;
+  if (!Array.isArray(L) || !L.length) { toast("Bu dosyada dolap listesi yok."); return; }
+  if (listeVar() && !await onay("Mevcut dolap listeleri bu dosyadakilerle değiştirilsin mi?", "Değiştir")) return;
+  const eski = {}; S().dolaplar.forEach(x => eski[x.id] = x.kose); S().dolaplar = L.map(x => Object.assign({ sut: 4, sat: 6, ogr: [] }, x, { kose: eski[x.id] || x.kose || null }));
+  U.dolapId = S().dolaplar[0].id; S().ayar.degisti = Date.now(); KD.yaz(); ciz(); toast(L.length + " dolap yüklendi."); });
 document.addEventListener("input", e => { const t = e.target;
   if (t.id === "izinAra") { U.izinAra = t.value; const p = t.selectionStart; ciz(); const i = $("#izinAra"); i.focus(); try { i.setSelectionRange(p, p); } catch (x) { } }
   else if (t.id === "eden") { S().ayar.eden = t.value; } });
 document.addEventListener("change", e => { const t = e.target, d = dol();
   if (t.id === "gBas") { U.gecBas = t.value; ciz(); } else if (t.id === "gBit") { U.gecBit = t.value; ciz(); } else if (t.id === "gDol") { U.gid = t.value; ciz(); }
   else if (t.id === "eden") KD.yaz();
-  else if (t.dataset.dl) { const k = t.dataset.dl; d[k] = k === "sat" || k === "sut" ? Math.max(1, Math.min(k === "sat" ? 12 : 8, +t.value || 1)) : t.value; if (k === "sat" || k === "sut") d.kose = d.kose; KD.yaz(); ciz(); }
+  else if (t.dataset.dl) { const k = t.dataset.dl; d[k] = k === "sat" || k === "sut" ? Math.max(1, Math.min(k === "sat" ? 12 : 8, +t.value || 1)) : t.value; S().ayar.degisti = Date.now(); KD.yaz(); ciz(); }
   else if (t.dataset.o != null) { const o = d.ogr[+t.dataset.o]; if (!o) return; const k = t.dataset.k;
     o[k] = k === "pasif" ? t.checked : k === "sira" ? Math.max(1, +t.value || 1) : k === "ad" ? trU(t.value.trim()) : t.value.trim();
     if (k === "sira" && o.sira > d.sat * d.sut) d.sat = Math.ceil(o.sira / d.sut);
-    const cak = k === "sira" && d.ogr.some(x => x !== o && x.sira === o.sira && !x.pasif); KD.yaz(); ciz(); if (cak) toast("Uyarı: " + o.sira + ". gözde iki öğrenci var."); } });
+    const cak = k === "sira" && d.ogr.some(x => x !== o && x.sira === o.sira && !x.pasif); S().ayar.degisti = Date.now(); KD.yaz(); ciz(); if (cak) toast("Uyarı: " + o.sira + ". gözde iki öğrenci var."); } });
 window.addEventListener("resize", () => { if (U.tab === "kontrol" && U.img) ciz_cv(); });
 
 window.__yedek = {
@@ -919,7 +1038,7 @@ window.__yedek = {
     return { dolap: S().dolaplar.length, bugunKontrol: Object.keys(son).length, birakmadi: Object.values(son).reduce((a, k) => a + k.sonuc.filter(s => s.durum === "BIRAKMADI").length, 0) }; }
 };
 window.__yeniden = async () => { await Promise.all([izinCek(), Object.keys(EXT.foto).length ? null : fotoCek()]); if (U.tab !== "kontrol" || !U.img) ciz(); else sonucCiz(); };
-window.__dolapTest = { KD, U, A, tara, sonuclar, fotoYukle, taraBas, homog, hp, EXT, disarida };
+window.__dolapTest = { kodYaz: () => kodYaz(), KD, U, A, tara, sonuclar, fotoYukle, taraBas, homog, hp, EXT, disarida };
 (async () => { await KD.oku(); try { const K = KURUM(); if (K.okul) $("#okulAd").textContent = K.okul; } catch (e) { } ciz(); window.__hazirOk && window.__hazirOk();
   await Promise.all([izinCek(), fotoCek()]); ciz(); })();
 </script>
