@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<script>
+(function(){
+  var P=null;
+  try{ if(window.parent && window.parent!==window && window.parent.document) P=window.parent; }catch(e){ P=null; }
+  /* Üst sayfanın Claude çalışma ortamına giden çağrılar: bu çerçevede oluşturulan
+     nesneler üst sayfada "düz JSON" sayılmadığı için her argüman üst sayfanın
+     kendi nesnelerine kopyalanır, dönen değerler de bu çerçeveye uyarlanır. */
+  var KOPRU=null;
+  window.__claudeKopru=function(P){
+    var C; try{ C=P.claude; }catch(e){ return undefined; }
+    if(!C) return undefined;
+    if(KOPRU && KOPRU.src===C) return KOPRU.w;
+    var tip=function(x){ return Object.prototype.toString.call(x); };
+    function toP(x){
+      if(x===null||x===undefined) return x;
+      var t=typeof x;
+      if(t==='function') return function(){ var a=[]; for(var i=0;i<arguments.length;i++) a.push(wrapAny(arguments[i])); return x.apply(this,a); };
+      if(t!=='object') return x;
+      if(x.__kopruHam) return x.__kopruHam;
+      var k=tip(x);
+      if(k==='[object ArrayBuffer]'){ return new P.Uint8Array(new Uint8Array(x)).buffer; }
+      if(ArrayBuffer.isView(x)){ return new P.Uint8Array(new Uint8Array(x.buffer,x.byteOffset,x.byteLength)); }
+      if(k==='[object Date]') return new P.Date(x.getTime());
+      if(k==='[object Blob]'||k==='[object File]') return x;
+      if(Array.isArray(x)){ var arr=new P.Array(); for(var j=0;j<x.length;j++) arr.push(toP(x[j])); return arr; }
+      var o=new P.Object(); Object.keys(x).forEach(function(key){ var v=x[key]; if(v!==undefined) o[key]=toP(v); }); return o;
+    }
+    function duzMu(x,d){
+      d=d||0; if(d>40) return false;
+      if(x===null||typeof x!=='object') return typeof x!=='function';
+      if(Array.isArray(x)){ for(var i=0;i<x.length;i++) if(!duzMu(x[i],d+1)) return false; return true; }
+      var pr=Object.getPrototypeOf(x);
+      if(pr!==P.Object.prototype&&pr!==Object.prototype&&pr!==null) return false;
+      for(var key in x){ if(!duzMu(x[key],d+1)) return false; }
+      return true;
+    }
+    function blobVar(x,d){
+      if(!x||typeof x!=='object'||d>3) return false;
+      var k=tip(x); if(k==='[object Blob]'||k==='[object File]') return true;
+      if(k==='[object ArrayBuffer]'||ArrayBuffer.isView(x)) return false;
+      for(var key in x){ if(blobVar(x[key],(d||0)+1)) return true; }
+      return false;
+    }
+    /* Bu çerçevenin Blob'u üst sayfada tanınmaz: içeriğini okuyup üst sayfanın Blob'una çevir */
+    async function blobCevir(x,d){
+      if(!x||typeof x!=='object'||d>3) return x;
+      var k=tip(x);
+      if(k==='[object Blob]'||k==='[object File]'){ var buf=await x.arrayBuffer(); return new P.Blob([new P.Uint8Array(new Uint8Array(buf))],{type:x.type||''}); }
+      if(k==='[object ArrayBuffer]'||ArrayBuffer.isView(x)) return x;
+      if(Array.isArray(x)){ var arr=[]; for(var i=0;i<x.length;i++) arr.push(await blobCevir(x[i],(d||0)+1)); return arr; }
+      var o={}; for(var key in x){ o[key]=await blobCevir(x[key],(d||0)+1); } return o;
+    }
+    function wrapFn(f,self){
+      return function(){
+        var ham=Array.prototype.slice.call(arguments), ctx=self===undefined?this:self;
+        var calistir=function(args){ var a=[]; for(var i=0;i<args.length;i++) a.push(toP(args[i])); return wrapRet(f.apply(ctx,a)); };
+        for(var i=0;i<ham.length;i++){
+          if(blobVar(ham[i],0)){
+            return (async function(){ var c=[]; for(var j=0;j<ham.length;j++) c.push(await blobCevir(ham[j],0)); return calistir(c); })();
+          }
+        }
+        return calistir(ham);
+      };
+    }
+    function wrapRet(r){
+      if(r&&(typeof r==='object'||typeof r==='function')&&typeof r.then==='function'){
+        return new Promise(function(res,rej){ r.then(function(v){ res(wrapAny(v)); },function(e){ rej(e); }); });
+      }
+      return wrapAny(r);
+    }
+    var onbellek=new WeakMap();
+    function wrapAny(x){
+      if(x===null||x===undefined) return x;
+      var t=typeof x;
+      if(t==='function') return wrapFn(x);
+      if(t!=='object') return x;
+      if(onbellek.has(x)) return onbellek.get(x);
+      var k=tip(x), w;
+      if(k==='[object ArrayBuffer]'||ArrayBuffer.isView(x)||k==='[object Blob]'||k==='[object File]'||k==='[object Date]'||k==='[object Error]') return x;
+      if(Array.isArray(x)){ w=[]; for(var i=0;i<x.length;i++) w.push(wrapAny(x[i])); onbellek.set(x,w); return w; }
+      if(duzMu(x)){ try{ w=JSON.parse(P.JSON.stringify(x)); onbellek.set(x,w); return w; }catch(e){} }
+      w=new Proxy({},{
+        get:function(_,p){ if(p==='__kopruHam') return x; var v=x[p]; if(typeof v==='function') return wrapFn(v,x); return wrapAny(v); },
+        has:function(_,p){ return p in x; },
+        ownKeys:function(){ return Reflect.ownKeys(x); },
+        getOwnPropertyDescriptor:function(_,p){ var d=Object.getOwnPropertyDescriptor(x,p); if(!d) return undefined; return {value:wrapAny(x[p]),writable:true,enumerable:d.enumerable,configurable:true}; },
+        set:function(_,p,v){ try{ x[p]=toP(v); }catch(e){} return true; }
+      });
+      onbellek.set(x,w); return w;
+    }
+    KOPRU={src:C,w:wrapAny(C)};
+    return KOPRU.w;
+  };
+  window.__gomulu=!!P;
+  if(P){
+    try{ Object.defineProperty(window,'claude',{configurable:true,get:function(){ return window.__claudeKopru(P); }}); }catch(e){}
+    try{ var th=P.document.documentElement.getAttribute('data-theme'); if(th) document.documentElement.setAttribute('data-theme',th); }catch(e){}
+  }
+  window.__hazir=new Promise(function(r){ window.__hazirOk=r; });
+})();
+</script>
+<script>
+/* SCU Yönetim: yayınlanan sayfada engellenen tarayıcı pencereleri (onay, yazdırma) yerine */
+(function(){
+  var CSS='.__on-bg{position:fixed;inset:0;background:rgba(10,16,20,.45);display:flex;align-items:center;justify-content:center;z-index:2147483000;padding:16px}'+
+    '.__on{background:#fff;color:#17232A;border-radius:10px;max-width:440px;width:100%;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.3);font:15px/1.45 "Barlow","Segoe UI",Arial,sans-serif}'+
+    '.__on h3{margin:0 0 8px;font:700 22px/1.15 "Barlow Condensed","Arial Narrow",Arial,sans-serif}.__on p{margin:0 0 18px;white-space:pre-line}'+
+    '.__on .f{display:flex;gap:10px;justify-content:flex-end}.__on button{font:inherit;font-weight:600;border-radius:6px;padding:8px 16px;cursor:pointer;border:1px solid #C9D1D6;background:#fff;color:#17232A}'+
+    '.__on button.e{background:#17232A;border-color:#17232A;color:#fff}'+
+    ':root[data-theme="dark"] .__on{background:#192227;color:#E4EBEE}:root[data-theme="dark"] .__on button{background:#1F292F;color:#E4EBEE;border-color:#2E3B42}:root[data-theme="dark"] .__on button.e{background:#E4EBEE;color:#192227}'+
+    '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .__on{background:#192227;color:#E4EBEE}:root:not([data-theme="light"]) .__on button{background:#1F292F;color:#E4EBEE;border-color:#2E3B42}:root:not([data-theme="light"]) .__on button.e{background:#E4EBEE;color:#192227}}'+
+    '.__yzb{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#17232A;color:#fff;padding:12px 18px;border-radius:8px;z-index:2147483000;font:15px/1.4 "Barlow","Segoe UI",Arial,sans-serif;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.3)}';
+  function stil(){ if(document.getElementById('__on-css')) return; var s=document.createElement('style'); s.id='__on-css'; s.textContent=CSS; (document.head||document.documentElement).appendChild(s); }
+  /* onay penceresi: await __onay("metin") → true/false */
+  window.__onay=function(metin,evet){
+    return new Promise(function(res){
+      stil();
+      var bg=document.createElement('div'); bg.className='__on-bg';
+      bg.innerHTML='<div class="__on" role="dialog" aria-modal="true"><h3>Emin misiniz?</h3><p></p><div class="f"><button type="button" class="h">Vazgeç</button><button type="button" class="e">'+(evet||'Tamam')+'</button></div></div>';
+      bg.querySelector('p').textContent=String(metin||'');
+      var son=function(v){ document.removeEventListener('keydown',tus,true); bg.remove(); res(v); };
+      var tus=function(e){ if(e.key==='Escape'){e.preventDefault();son(false);} if(e.key==='Enter'){e.preventDefault();son(true);} };
+      bg.querySelector('.h').onclick=function(){son(false);}; bg.querySelector('.e').onclick=function(){son(true);};
+      bg.addEventListener('click',function(e){ if(e.target===bg) son(false); });
+      document.addEventListener('keydown',tus,true);
+      document.body.appendChild(bg); bg.querySelector('.e').focus();
+    });
+  };
+  function bildir(t){ try{ stil(); var b=document.querySelector('.__yzb'); if(!b){ b=document.createElement('div'); b.className='__yzb'; b.setAttribute('role','status'); document.body.appendChild(b);} b.textContent=t; clearTimeout(b._t); b._t=setTimeout(function(){ b.remove(); },7000);}catch(e){} }
+  async function kaydet(ad,html){
+    var dl=null; try{ if(window.claude&&window.claude.use) dl=await window.claude.use('downloads'); }catch(e){}
+    if(dl){ try{ await dl.save({filename:ad,data:html}); return true; }catch(e){ if(e&&e.code==='declined') return false; bildir('Yazdırma dosyası kaydedilemedi: '+((e&&(e.message||e.code))||'bilinmeyen hata')); return false; } }
+    try{ var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([html],{type:'text/html'})); a.download=ad; document.body.appendChild(a); a.click(); a.remove(); return true; }catch(e){ bildir('Bu görünümde dosya kaydedilemiyor.'); return false; }
+  }
+  function anlik(temiz){
+    var src=document.documentElement, kl=src.cloneNode(true);
+    var a=src.querySelectorAll('input,textarea,select,canvas'), b=kl.querySelectorAll('input,textarea,select,canvas');
+    for(var i=0;i<a.length&&i<b.length;i++){
+      var x=a[i], y=b[i];
+      if(x.tagName==='INPUT'){ if(x.type==='checkbox'||x.type==='radio'){ if(x.checked) y.setAttribute('checked',''); else y.removeAttribute('checked'); } else if(x.type!=='file') y.setAttribute('value',x.value); }
+      else if(x.tagName==='TEXTAREA'){ y.textContent=x.value; }
+      else if(x.tagName==='SELECT'){ for(var j=0;j<y.options.length;j++){ if(j===x.selectedIndex) y.options[j].setAttribute('selected',''); else y.options[j].removeAttribute('selected'); } }
+      else if(x.tagName==='CANVAS'){ try{ var im=document.createElement('img'); im.src=x.toDataURL('image/png'); im.className=x.className; im.setAttribute('style',x.getAttribute('style')||''); im.width=x.clientWidth||x.width; y.parentNode.replaceChild(im,y); }catch(e){} }
+    }
+    Array.prototype.forEach.call(kl.querySelectorAll('script,#scu-tema,.__yzb,.__on-bg'),function(n){ n.remove(); });
+    kl.setAttribute('data-theme','light');
+    if(temiz){ Array.prototype.forEach.call(kl.querySelectorAll('style'),function(st){ st.textContent=st.textContent.replace(/@media\s+print\b/gi,'@media all'); }); }
+    var h='<!DOCTYPE html>\n'+kl.outerHTML;
+    if(temiz) return h;
+    var ek='<style>:root{color-scheme:light}.__yz{position:fixed;top:12px;right:12px;z-index:2147483000;padding:10px 18px;font:600 16px system-ui,sans-serif;background:#17232A;color:#fff;border:0;border-radius:6px;cursor:pointer;display:block!important}@media print{.__yz{display:none!important}}</style>';
+    var i1=h.indexOf('</head>'); if(i1>0) h=h.slice(0,i1)+ek+h.slice(i1);
+    var son='<button class="__yz" onclick="window.print()">Yazdır / PDF</button><script>window.addEventListener("load",function(){setTimeout(function(){window.print()},500)});<\/script>';
+    var i2=h.lastIndexOf('</body>'); h=i2>0? h.slice(0,i2)+son+h.slice(i2) : h+son;
+    return h;
+  }
+
+  /* ---------- PDF oluşturma: await __pdfOlustur(html,{yatay:true}) → ArrayBuffer ---------- */
+  function yukle(src){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=function(){ rej(new Error('PDF aracı yüklenemedi; internet bağlantısını kontrol edin.')); }; document.head.appendChild(s); }); }
+  var pdfYuk=null;
+  function pdfHazir(){
+    if(window.jspdf&&window.html2canvas) return Promise.resolve();
+    if(!pdfYuk) pdfYuk=Promise.all([
+      window.html2canvas?1:yukle('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),
+      window.jspdf?1:yukle('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
+    ]).catch(function(e){ pdfYuk=null; throw e; });
+    return pdfYuk;
+  }
+  window.__pdfOlustur=async function(html,opt){
+    opt=opt||{};
+    await pdfHazir();
+    var yatay=!!opt.yatay, kenar=opt.kenar||12, mmW=yatay?297:210, mmH=yatay?210:297;
+    var icW=mmW-2*kenar, icH=mmH-2*kenar, pxW=Math.round(icW*96/25.4), sayfaPx=icH*96/25.4;
+    var kap=document.createElement('div');
+    kap.setAttribute('data-pdf','1');
+    kap.style.cssText='position:absolute;left:-12000px;top:0;width:'+pxW+'px;background:#fff;color:#000;padding:0;margin:0;color-scheme:light';
+    kap.innerHTML=html; document.body.appendChild(kap);
+    try{
+      try{ await document.fonts.ready; }catch(e){}
+      await Promise.all([].slice.call(kap.querySelectorAll('img')).map(function(i){ return i.complete?1:new Promise(function(r){ i.onload=i.onerror=r; }); }));
+      var ust=kap.getBoundingClientRect().top, top=kap.scrollHeight;
+      var zorunlu=[], aday=[];
+      [].slice.call(kap.querySelectorAll('*')).forEach(function(el){
+        var cs=getComputedStyle(el), r=el.getBoundingClientRect();
+        if(!r.height) return;
+        if((cs.breakAfter==='page'||cs.pageBreakAfter==='always')&&el.nextElementSibling) zorunlu.push(r.bottom-ust);
+        if(cs.breakBefore==='page'||cs.pageBreakBefore==='always') zorunlu.push(r.top-ust);
+        if(/^(TR|P|H1|H2|H3|TABLE|SECTION|LI)$/.test(el.tagName)||cs.display==='block'||cs.display==='flex') aday.push(r.bottom-ust);
+      });
+      zorunlu=zorunlu.filter(function(v){return v>1&&v<top-1;}).sort(function(a,b){return a-b;});
+      aday.sort(function(a,b){return a-b;});
+      var dilim=[], bas=0;
+      while(bas<top-1){
+        var sinir=bas+sayfaPx, son=null;
+        for(var i=0;i<zorunlu.length;i++){ if(zorunlu[i]>bas+1&&zorunlu[i]<=sinir){ son=zorunlu[i]; break; } }
+        if(son===null){
+          if(sinir>=top) son=top;
+          else{ for(var j=aday.length-1;j>=0;j--){ if(aday[j]<=sinir&&aday[j]>bas+sayfaPx*0.35){ son=aday[j]; break; } } if(son===null) son=sinir; }
+        }
+        dilim.push([bas,son]); bas=son;
+      }
+      var olcek=2;
+      var tuval=await window.html2canvas(kap,{scale:olcek,backgroundColor:'#ffffff',useCORS:true,logging:false});
+      var pdf=new window.jspdf.jsPDF({orientation:yatay?'landscape':'portrait',unit:'mm',format:'a4',compress:true});
+      var mmPx=icW/pxW;
+      dilim.forEach(function(d,n){
+        var h=Math.max(1,Math.round((d[1]-d[0])*olcek));
+        var c=document.createElement('canvas'); c.width=tuval.width; c.height=h;
+        var g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,h);
+        g.drawImage(tuval,0,Math.round(d[0]*olcek),tuval.width,h,0,0,tuval.width,h);
+        if(n) pdf.addPage();
+        pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',kenar,kenar,icW,(d[1]-d[0])*mmPx);
+      });
+      return pdf.output('arraybuffer');
+    } finally { kap.remove(); }
+  };
+  function ustBul(){ try{ if(window.parent&&window.parent!==window&&window.parent.__belge) return window.parent; }catch(e){} return null; }
+  window.__belgeGoster=function(ad,html,yatay){ var UST=ustBul(); if(UST){ UST.__belge({ad:String(ad),html:String(html),yatay:yatay}); return true; } return false; };
+  window.print=async function(){
+    var t=(document.title||'Yazdir').replace(/[\\\/:*?"<>|]+/g,' ').replace(/\s+/g,'_').slice(0,60);
+    var UST=ustBul();
+    if(UST){
+      var temizHtml; try{ window.dispatchEvent(new Event('beforeprint')); }catch(e){}
+      try{ temizHtml=anlik(true); }finally{ try{ window.dispatchEvent(new Event('afterprint')); }catch(e){} }
+      var d0=new Date(), p0=function(n){return String(n).padStart(2,'0');};
+      UST.__belge({ad:t+'_'+d0.getFullYear()+'-'+p0(d0.getMonth()+1)+'-'+p0(d0.getDate()),html:temizHtml});
+      return;
+    }
+    try{ window.dispatchEvent(new Event('beforeprint')); }catch(e){}
+    var html; try{ html=anlik(); }finally{ try{ window.dispatchEvent(new Event('afterprint')); }catch(e){} }
+    var d=new Date(), p=function(n){return String(n).padStart(2,'0');};
+    var ad=t+'_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+'.html';
+    if(await kaydet(ad,html)) bildir('Yazdırma dosyası kaydedildi. Dosyayı açınca yazdırma penceresi kendiliğinden gelir; PDF için yazıcı olarak “PDF olarak kaydet”i seçin.');
+  };
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Telefon dolabı</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Telefon dolabı">
+<meta name="theme-color" content="#BE123C">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEEFEA; --surface:#FFFFFF; --surface2:#F5F6F1; --ink:#1C1F17; --muted:#5E6455; --line:#D5D8CC;
+  --ac:#BE123C; --on-ac:#FFFFFF; --ac-soft:#FFE4E6;
+  --ok:#2E7D32; --ok-soft:#E1F1E3; --warn:#8A6100; --warn-soft:#F6E8C4; --err:#B3261E; --err-soft:#F9E0DD;
+  --info:#2563A8; --info-soft:#E1ECFA; --mor:#6D28D9; --mor-soft:#EDE9FE; --focus:#2D6CDF;
+  --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --sans:"Barlow","Segoe UI",Arial,sans-serif;
+  color-scheme:light; box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#141611; --surface:#1B1E17; --surface2:#22261D; --ink:#E7EADF; --muted:#A2A894; --line:#323729;
+    --ac:#FDA4AF; --on-ac:#2A0710; --ac-soft:#3B0A14;
+    --ok:#7CC47F; --ok-soft:#173020; --warn:#E2B451; --warn-soft:#3A2E12; --err:#EE8273; --err-soft:#3C201C;
+    --info:#7FB2EE; --info-soft:#16283D; --mor:#C4B5FD; --mor-soft:#2E1065; --focus:#7FA8F5; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#141611; --surface:#1B1E17; --surface2:#22261D; --ink:#E7EADF; --muted:#A2A894; --line:#323729;
+  --ac:#FDA4AF; --on-ac:#2A0710; --ac-soft:#3B0A14;
+  --ok:#7CC47F; --ok-soft:#173020; --warn:#E2B451; --warn-soft:#3A2E12; --err:#EE8273; --err-soft:#3C201C;
+  --info:#7FB2EE; --info-soft:#16283D; --mor:#C4B5FD; --mor-soft:#2E1065; --focus:#7FA8F5; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg,var(--paper));color:var(--ink);font:15px/1.45 var(--sans)}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 14px 60px}
+header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:16px 0 10px;flex-wrap:wrap;border-bottom:2px solid var(--ink)}
+.school{font-weight:600;font-size:14px;color:var(--muted)}
+.appname{font:700 30px/1.05 var(--cond)}
+.sync{font-size:13.5px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:8px 13px;cursor:pointer;font-weight:600;white-space:nowrap;min-height:40px}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.btn.sm{padding:4px 10px;font-size:13.5px;min-height:32px}
+.btn.dng{color:var(--err)}
+.btn.big{font-size:17px;padding:12px 18px;min-height:50px}
+.btn:disabled{opacity:.5;cursor:default}
+nav.tabs{display:flex;gap:2px;margin:10px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ac)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.panel h2{margin:0 0 10px;font:700 21px/1.1 var(--cond)}
+.panel h3{margin:12px 0 6px;font:700 17px/1.2 var(--cond)}
+.hint{font-size:13.5px;color:var(--muted);margin:6px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+input[type=date],input[type=text],input[type=search],input[type=number],select,textarea{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 8px;min-height:38px;max-width:100%}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13.5px;color:var(--muted);font-weight:600}
+label.f>input,label.f>select{color:var(--ink);font-weight:400}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600;display:inline-flex;gap:6px;align-items:center;min-height:40px}
+.chip[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.chip small{font-weight:500;opacity:.85}
+.chip .k{display:inline-block;min-width:20px;padding:0 6px;border-radius:9px;background:var(--err);color:#fff;font-size:12px;text-align:center}
+.kont{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:860px){.kont{grid-template-columns:minmax(0,1fr)}}
+.cvw{position:relative;background:var(--surface2);border:1px dashed var(--line);border-radius:8px;overflow:hidden}
+.cvw canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.bosfoto{padding:34px 16px;text-align:center;color:var(--muted)}
+.bosfoto b{display:block;font-size:17px;color:var(--ink);margin-bottom:4px}
+.adim{font-size:14px;background:var(--info-soft);color:var(--ink);border-radius:6px;padding:8px 10px;margin:8px 0}
+.ozet{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.ozet span{border-radius:6px;padding:5px 10px;font-weight:700;font-size:14px}
+.d-BIRAKTI{background:var(--ok-soft);color:var(--ok)}
+.d-BIRAKMADI{background:var(--err-soft);color:var(--err)}
+.d-EVCI,.d-CARSI{background:var(--info-soft);color:var(--info)}
+.d-IZINLI{background:var(--mor-soft);color:var(--mor)}
+.d-BELIRSIZ{background:var(--warn-soft);color:var(--warn)}
+.d-SAHIPSIZ{background:var(--surface2);color:var(--ink);border:1px solid var(--line)}
+.kisi{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.kisi:first-child{border-top:0}
+.kisi .ft{width:46px;height:58px;border-radius:5px;object-fit:cover;background:var(--surface2);flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700;font-size:13px}
+.kisi .bil{flex:1;min-width:0}
+.kisi .bil b{display:block}
+.kisi .bil small{color:var(--muted)}
+.kisi .eyl{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.etk{display:inline-block;border-radius:4px;padding:1px 7px;font-size:12.5px;font-weight:700}
+details.lst{border-top:1px solid var(--line);padding:6px 0}
+details.lst summary{cursor:pointer;font-weight:700;padding:6px 0}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:middle}
+table.t th{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+table.t td.n{text-align:center;font-variant-numeric:tabular-nums}
+table.t tr.pas td{opacity:.55;text-decoration:line-through}
+table.t tr.tik{cursor:pointer}
+table.t tr.tik:hover td{background:var(--surface2)}
+table.ed input{min-height:34px;padding:4px 6px;width:100%}
+table.ed td{padding:3px 4px}
+.mgrid{display:grid;gap:6px;margin:8px 0}
+.mgrid button{border:2px solid var(--line);border-radius:8px;background:var(--ok-soft);min-height:64px;padding:4px;cursor:pointer;font-size:12.5px;line-height:1.2;color:var(--ink)}
+.mgrid button b{display:block;font-size:17px}
+.mgrid button.bos{background:var(--err-soft);border-color:var(--err)}
+.mgrid button.yok{background:var(--surface2);color:var(--muted)}
+.mut{color:var(--muted)}
+.hata{color:var(--err);font-weight:600}
+#dlg{position:fixed;inset:0;background:rgba(15,17,10,.5);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:20px 12px;overflow:auto}
+#dlg.on{display:flex}
+#dlg .box{background:var(--surface);border-radius:10px;width:min(560px,100%);box-shadow:0 14px 50px rgba(0,0,0,.3);margin:auto}
+#dlg .box.gen{width:min(900px,100%)}
+#dlg header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+#dlg header h3{margin:0;flex:1;font:700 22px/1.1 var(--cond)}
+#dlg .gv{padding:14px 18px;display:grid;gap:10px}
+#dlg footer{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200;max-width:92vw}
+#toast.on{opacity:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:7px 12px;cursor:pointer;font-weight:600;min-height:38px}
+.seg button[aria-pressed="true"]{background:var(--ac);color:var(--on-ac)}
+.gfoto{max-width:100%;border-radius:6px;border:1px solid var(--line)}
+@media (max-width:640px){input,select,textarea{font-size:16px}.appname{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><div class="school" id="okulAd"></div><div class="appname">Telefon dolabı</div></div>
+    <div class="sync" id="durumYazi"></div>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button data-t="kontrol" role="tab">Kontrol</button>
+    <button data-t="izin" role="tab">İzinler</button>
+    <button data-t="gecmis" role="tab">Geçmiş</button>
+    <button data-t="dolap" role="tab">Dolaplar</button>
+  </nav>
+  <main id="govde"></main>
+</div>
+<input type="file" id="foto" accept="image/*" capture="environment" hidden>
+<input type="file" id="fotoGaleri" accept="image/*" hidden>
+<div id="dlg" role="dialog" aria-modal="true"><div class="box" id="dlgBox"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+/* ================= Telefon dolabı: telefonunu bırakmayan öğrenci kontrolü ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const p2 = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+const bugun = () => iso(new Date());
+const kimlik = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const trT = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? m[3] + "." + m[2] + "." + m[1] : String(s || ""); };
+const trZ = ms => { const d = new Date(ms); return p2(d.getDate()) + "." + p2(d.getMonth() + 1) + "." + d.getFullYear() + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+const saat = ms => { const d = new Date(ms); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+const trU = s => String(s == null ? "" : s).toLocaleUpperCase("tr-TR");
+const nrm = s => String(s == null ? "" : s).toLocaleLowerCase("tr-TR").replace(/[çğıöşüâîû]/g, c => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" }[c])).replace(/[^a-z0-9]+/g, " ").trim();
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 4200); }
+const onay = (m, e) => window.__onay ? window.__onay(m, e) : Promise.resolve(confirm(m));
+const VARS_OKUL = "Sabahat Cemil Ulupınar Fen Lisesi";
+const KURUM = () => { try { if (window.__KURUM) return window.__KURUM() || {}; } catch (e) { } return { okul: (KD.S.ayar && KD.S.ayar.okul) || VARS_OKUL }; };
+const UST = () => { try { return window.parent && window.parent !== window ? window.parent : null; } catch (e) { return null; } };
+
+/* ---------- saklama (IndexedDB, olmazsa localStorage) ---------- */
+function depo(ad, varsayilan) {
+  let db = null; const D = { S: varsayilan() };
+  const ac = () => new Promise(r => { try { const q = indexedDB.open(ad, 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch (e) { r(null); } });
+  D.oku = async () => { db = await ac(); let d = null;
+    if (db) d = await new Promise(r => { const t = db.transaction("kv").objectStore("kv").get("durum"); t.onsuccess = () => r(t.result); t.onerror = () => r(null); });
+    else try { d = JSON.parse(localStorage.getItem(ad) || "null"); } catch (e) { }
+    D.S = Object.assign(varsayilan(), d || {}); return D.S; };
+  D.yaz = () => { const d = JSON.parse(JSON.stringify(D.S)); const not = () => { const e = $("#durumYazi"); if (e) e.textContent = "Kaydedildi " + new Date().toTimeString().slice(0, 5); };
+    if (db) { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(d, "durum"); t.oncomplete = not; }
+    else { try { localStorage.setItem(ad, JSON.stringify(d)); not(); } catch (e) { } } };
+  return D;
+}
+
+/* ---------- hazır dolap listeleri (dolaplara asılı listelerden) ---------- */
+const HAZIR = [
+  ["E1", "Erkek 1. dolap", "E", ["1|500|ABDULBAKİ ÖZLÜ|E-11|10", "2|780|AHMET EYMEN ODABAŞ|E-32|11", "3||AHMET NAK|E-17|9|p", "4|897|AHMET YUSUF ÖZAYDIN|E-17|9", "5|829|ALİ EREN KILIÇ|E-25|11", "6|501|ALPEREN KOÇ|E-15|10", "7|726|AYKUT EGE KUŞ|E-27|11", "8|727|BAHA ERDUN|E-31|11", "9|852|BERAT CİN|E-26|11", "10|867|BERAT DELİMEHMET|E-26|11", "11|509|ÇINAR MUHSİN KAYMAK|E-21|10", "12|510|DAVUD ÖZBALABAN|E-12|10", "13|837|EFE KARLIDAĞ|E-27|11", "14|817|EGE KOCA|E-31|11", "15|833|EMİR KAĞAN UZUN|E-26|11", "16|587|ENES ÇINAR|E-11|10", "17|797|ENES KAMİL YILDIRIM|E-25|11", "18|1144|ERDEM UZUN|E-24|11", "19|888|FATİH TOSUN|E-16|9", "20|524|FURKAN BELKE|E-24|10"]],
+  ["E2", "Erkek 2. dolap", "E", ["1|527|HASAN EYMEN ORHAN|E-12|10", "2|864|İSMAİL ALKAN|E-26|11", "3|293|KAAN TÜZÜN|E-28|11", "4|530|KEREM ÇAY|E-11|10", "5|531|KUZEY BUĞRA BİLEN|E-12|10", "6|533|MEHMED EMİN ERGÜN|E-11|10", "7|916|MERTCAN ŞAHİN|E-16|9", "8|801|MİRAÇ EFE HOT|E-27|11", "9|538|MUSTAFA ÖZÇELİK|E-21|10", "10|798|NEZİH ELİÇORA|E-25|11", "11|544|OĞUZHAN KOÇ|E-15|10", "12|735|ONUR DEMİRAY|E-25|11", "13|851|ONURALP DOĞRU|E-28|11", "14|545|ÖMER FARUK KÖSE|E-12|10", "15|574|RAMAL GULIYEV|E-21|10", "16|901|RAMAZAN EFE MUTLU|E-16|9|p", "17|781|SALİH KIYIPINAR|E-28|11", "18|908|UĞUR CAN ÖZGÜR|E-17|9", "19|909|UMUT EFE ÇELİK|E-16|9", "20|806|UMUT GÖRKEM GÜLŞEN|E-31|11", "21|903|YUSUF KAYRA ŞAFAK|E-17|9"]],
+  ["E3", "Erkek 3. dolap", "E", ["1|714|AHMET EMİR ZENGİN|E-33|12", "2|730|BATIN ÖZGÜ|E-38|12", "3|705|EREN AYAŞLI|E-32|12", "4|753|EREN ŞEN|E-36|12", "5|755|HÜSEYİN ACAR|E-38|12", "6|719|KAAN BAYAZİT|E-36|12", "7|723|KAAN BAYRAM|E-37|12", "8|711|KEREM MEHMET SARI|E-32|12", "9|703|MERT EMİN KARAKAYA|E-35|12", "10|690|MUHAMMET EFE KARTAL|E-38|12", "11|729|MUSTAFA SADIK TÜRKMEN|E-37|12", "12|695|ONUR KABUK|E-33|12", "13|715|SENCER KUŞ|E-33|12", "14|751|YAĞIZ BAŞÖREN|E-35|12", "15|774|YİĞİT AKIN DEMİROĞLU|E-35|12", "16|694|YİĞİT ANIL BAŞ|E-36|12"]],
+  ["K1", "Kız 1. dolap", "K", ["1|503|ASENA ALACALI|K-16|10", "2|504|ASLI ÇENGEL|K-15|10", "3|868|ASMİN YILDIZ|K-35|11", "4|862|AYŞE DURU ALTAN|K-25|11", "5|842|AYŞE GÜL UĞURLU|K-22|11", "6|920|BAHAR SARI|K-14|9", "7|849|BERİL ÜNLÜ|K-22|11", "8|876|BERRA SÜMEYYE TOPUZ|K-14|9", "9|879|CEYDA ENGİN|K-14|9", "10|869|CEYLİN NAZ AVCI|K-24|11", "11|828|DURU ŞEN|K-23|11", "12|854|ECRİN KARAÖZ|K-25|11", "13|900|ELİFNAZ ÖZDEN|K-17|9", "14|898|EMİNE ZEYNEP LOMLU|K-17|9", "15|794|ESLEM ÜNLÜ|K-26|11", "16|520|ESLEM ELA DERTLİ|K-15|10", "17|100|EZGİ GİRDİ|K-27|11"]],
+  ["K2", "Kız 2. dolap", "K", ["1|526|GÜLERNUR GEDİKLİ|K-25|10", "2|827|HİRANUR OKTAY|K-22|11", "3|529|HÜMEYRA AYAR|K-15|10", "4|818|İCLAL ADAR|K-27|11", "5|789|MAKBULE YAVUZ|K-23|11", "6|535|MELİSA ÇALIŞKAN|K-24|10", "7|894|NARİN BAŞARAN|K-17|9", "8|810|NİSANUR CEYLAN|K-23|11", "9|392|NURSELİN BAKIR|K-27|11", "10|799|RANA ARSLAN|K-31|11", "11|551|SEMİLA KARAMAN|K-16|10", "12|552|SERAP SARISOY|K-24|10", "13|924|SÜMEYYE GÜLŞEN|K-14|9", "14|811|TUBANUR SUNA|K-26|11", "15|865|TUĞÇE ALTUN|K-26|11", "16|568|ZEHRA SARIÇAM|K-25|10"]],
+  ["K3", "Kız 3. dolap", "K", ["1|739|BENNUR DAMLI|K-31|12", "2|708|BEREN EZGİ ÇETİN|K-36|12", "3|746|DAMLA ADAR|K-31|12", "4|718|DİLEK BAŞKURT|K-37|12", "5|767|ECRİN GÜLGÜN|K-36|12", "6|747|ECRİN DEREN ALDEMİR|K-38|12", "7|704|ESİLA AYÇİÇEK|K-36|12", "8|773|ESLEM AYDIN|K-35|12", "9|693|ESMA KAÇAR|K-37|12", "10|707|GÜLSEREN KILINÇ|K-36|12", "11|763|ÖZNUR KILIÇ|K-37|12", "12|748|RANA TUTUŞ|K-38|12", "13|709|SEMANUR KÖSE|K-35|12", "14|756|ŞUĞRA ŞEN|K-38|12"]]
+];
+function hazirDolaplar() {
+  return HAZIR.map(([id, ad, cins, L]) => {
+    const ogr = L.map(s => { const [sira, no, a, oda, sinif, p] = s.split("|"); return { sira: +sira, no, ad: a, oda, sinif, pasif: p === "p" }; });
+    return { id, ad, cins, sut: 4, sat: Math.max(1, Math.ceil(Math.max(...ogr.map(o => o.sira)) / 4)), kose: null, ogr };
+  });
+}
+const KD = depo("scu-telefon-dolabi", () => ({ v: 1, dolaplar: hazirDolaplar(), izin: [], kontrol: [], ayar: { hassas: 1, eden: "" } }));
+const S = () => KD.S;
+
+/* ---------- dış veri: İzinler (evci/çarşı) ve Pansiyon öğrencileri (fotoğraf) ---------- */
+const EXT = { izin: null, izinT: 0, izinHata: "", foto: {}, pans: null };
+/* evci listesi: sistem içinde İzinler bölümünden; tek başına açıldığında doğrudan Google tablosundan */
+const GOMULU = () => { const P = UST(); try { return !!(P && P.__izinListe); } catch (e) { return false; } };
+const PAYLAS_ADRES = "https://gokmensky.github.io/scu-yonetim/dolap.html";
+const BAGK = "dolap-baglanti";
+const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64d = t => JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/")))));
+function bagTemiz(a) { if (!a || !(a.sheet || a.url)) return null; return { mod: a.mod === "script" ? "script" : "tablo", sheet: a.sheet || "", gid: a.gid || "", sayfa: a.sayfa || "IZINLER", url: a.url || "", anahtar: a.anahtar || "" }; }
+const GOMULU_BAG = /*__BAG__*/null;
+function bagOku() {
+  if (GOMULU_BAG && !localStorage.getItem(BAGK)) try { localStorage.setItem(BAGK, JSON.stringify(bagTemiz(b64d(GOMULU_BAG)))); } catch (e) { }
+  try { const h = /[#&]bag=([^&]+)/.exec(location.hash); if (h) { const j = bagTemiz(b64d(h[1])); if (j) { localStorage.setItem(BAGK, JSON.stringify(j)); try { history.replaceState(null, "", location.pathname); } catch (e) { } return j; } } } catch (e) { }
+  try { const j = bagTemiz(JSON.parse(localStorage.getItem(BAGK) || "null")); if (j) return j; } catch (e) { }
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/scu-izinler:ayar$/.test(k || "")) { const j = bagTemiz(JSON.parse(localStorage.getItem(k) || "null")); if (j) return j; } } } catch (e) { }
+  return null;
+}
+let IZA = {};
+function msDen(v) {
+  if (v == null || v === "") return 0;
+  if (typeof v === "number") return v > 1e11 ? v : (v > 20000 && v < 80000 ? Math.round((v - 25569) * 864e5) + new Date().getTimezoneOffset() * 6e4 : 0);
+  const s = String(v).trim();
+  if (/^\d{11,14}$/.test(s)) return Number(s);
+  let m = s.match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+)(?:,(\d+))?)?\)$/);
+  if (m) return new Date(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
+  m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:\s+(\d{1,2})[:.](\d{2}))?/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime();
+  return 0;
+}
+const str = v => v == null ? "" : String(v).trim();
+const ascii = s => str(s).replace(/[İı]/g, "I").replace(/[Şş]/g, "S").replace(/[Çç]/g, "C").replace(/[Ğğ]/g, "G").replace(/[Üü]/g, "U").replace(/[Öö]/g, "O").toUpperCase();
+function norm(o) {
+  const tur = ascii(o.TUR), cins = ascii(o.CINSIYET);
+  const r = {
+    id: str(o.ID), tur: /EVC/.test(tur) ? "EVCI" : /CAR/.test(tur) ? "CARSI" : tur,
+    no: str(o.OKULNO).replace(/\.0+$/, ""), ad: str(o.AD).replace(/\s+/g, " "), sinif: str(o.SINIF),
+    cins: /^K/.test(cins) ? "KIZ" : /^E/.test(cins) ? "ERKEK" : cins,
+    cikis: msDen(o.CIKIS_MS) || msDen(o.CIKIS), donus: msDen(o.DONUS_MS) || msDen(o.DONUS),
+    acik: str(o.ACIKLAMA), durum: ascii(o.DURUM).replace(/\s+/g, "_"), gelis: msDen(o.GELIS_MS),
+    gecAcik: str(o.GEC_ACIKLAMA), veli: str(o.VELI_ONAY), olusturan: str(o.OLUSTURAN), not: str(o.NOT)
+  };
+  if (!r.id) r.id = "x" + r.no + "_" + r.cikis;
+  return r;
+}
+
+/* ---------- uzaktan okuma (JSONP: dosyadan açılan sayfada da çalışır) ---------- */
+function jsonp(adres) {
+  return new Promise((res, rej) => {
+    const cb = "__izn" + Date.now().toString(36) + Math.floor(Math.random() * 1e6);
+    let bitti = false, t = 0;
+    const s = document.createElement("script");
+    const son = () => { window[cb] = function () { }; s.remove(); clearTimeout(t); };
+    window[cb] = d => { if (bitti) return; bitti = true; son(); res(d); };
+    s.onerror = () => { if (bitti) return; bitti = true; son(); rej(new Error("ag")); };
+    s.onload = () => setTimeout(() => { if (bitti) return; bitti = true; son(); rej(new Error("erisim")); }, 400);
+    t = setTimeout(() => { if (bitti) return; bitti = true; son(); rej(new Error("zaman")); }, 25000);
+    s.src = adres(cb);
+    document.head.appendChild(s);
+  });
+}
+function sheetId(v) { const m = String(v || "").match(/\/d\/([A-Za-z0-9_-]{20,})/); return m ? m[1] : String(v || "").trim().replace(/[?#].*$/, ""); }
+function gidOf(v) { const m = String(v || "").match(/[#&?]gid=(\d+)/); return m ? m[1] : ""; }
+function csvOku(t) {
+  const out = []; let row = [], f = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(f); out.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); out.push(row); }
+  return out.filter(r => r.some(x => x !== ""));
+}
+const CLAUDE_ICI = (() => { try { return !!window.claude; } catch (e) { return false; } })();
+
+async function cekTablo() {
+  const id = sheetId(IZA.sheet); if (!id) throw new Error("Tablo kimliği girilmedi.");
+  const hedef = IZA.sayfa ? "&sheet=" + encodeURIComponent(IZA.sayfa) : (IZA.gid ? "&gid=" + encodeURIComponent(IZA.gid) : "&sheet=IZINLER");
+  try {
+    const r = await fetch("https://docs.google.com/spreadsheets/d/" + encodeURIComponent(id) + "/gviz/tq?tqx=out:csv&headers=1" + hedef + "&_=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const txt = await r.text();
+      if (txt && !/^\s*</.test(txt)) {
+        const rows = csvOku(txt); if (rows.length) {
+          const bas = rows[0].map(ascii);
+          if (bas.includes("OKULNO")) return rows.slice(1).map(r => { const o = {}; bas.forEach((h, i) => { if (h) o[h] = r[i] === "" ? null : r[i]; }); return o; });
+          throw new Error("“" + (IZA.sayfa || "IZINLER") + "” sayfasında OKULNO sütunu bulunamadı. Sayfa adını kontrol edin.");
+        }
+      }
+    }
+  } catch (e) { if (/OKULNO/.test(e.message)) throw e; }
+  const d = await jsonp(cb => "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(id) + "/gviz/tq?tqx=" + encodeURIComponent("out:json;responseHandler:" + cb) + "&headers=1" + hedef + "&_=" + Date.now());
+  if (!d || d.status === "error") throw new Error((d && d.errors && d.errors[0] && (d.errors[0].detailed_message || d.errors[0].message)) || "Tablo okunamadı.");
+  const cols = d.table.cols.map(c => ascii(c.label || ""));
+  let rows = d.table.rows.map(r => (r.c || []).map(c => c == null ? null : (c.v != null ? c.v : (c.f != null ? c.f : null))));
+  let bas = cols;
+  if (!bas.includes("OKULNO") && rows.length) { bas = rows[0].map(ascii); rows = rows.slice(1); }
+  if (!bas.includes("OKULNO")) throw new Error("“" + (IZA.sayfa || "IZINLER") + "” sayfasında OKULNO sütunu bulunamadı.");
+  return rows.map(r => { const o = {}; bas.forEach((h, i) => { if (h) o[h] = r[i]; }); return o; });
+}
+async function cekScript() {
+  const u = String(IZA.url || "").trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) throw new Error("Apps Script web uygulaması adresi girilmedi.");
+  if (!IZA.anahtar) throw new Error("Erişim anahtarı girilmedi.");
+  const d = await jsonp(cb => u + (u.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(IZA.anahtar) + "&callback=" + cb + "&_=" + Date.now());
+  if (!d || !d.ok) throw new Error((d && d.hata) || "Apps Script yanıt vermedi.");
+  return (d.satirlar || []).map(o => { const x = {}; Object.keys(o).forEach(k => x[ascii(k)] = o[k]); return x; });
+}
+const HATA = {
+  ag: "Google’a ulaşılamadı. İnternet bağlantısını kontrol edin.",
+  zaman: "Google yanıt vermedi (zaman aşımı).",
+  erisim: "Tabloya erişilemedi."
+};
+async function izinCek() {
+  let L = null;
+  if (GOMULU()) { const P = UST(); try { L = await P.__izinListe(); } catch (e) { L = null; } if (!Array.isArray(L)) EXT.izinHata = "İzinler bölümüne ulaşılamadı; son alınan liste kullanılıyor."; }
+  else { const bg = bagOku();
+    if (!bg) EXT.izinHata = "Evci listesi bağlantısı kurulmadı. İzinler sekmesinin altındaki Bağlantı bölümünden kurun.";
+    else { IZA = bg; try { const ham = IZA.mod === "script" ? await cekScript() : await cekTablo(); L = ham.map(norm).filter(r => r.no && r.cikis); }
+      catch (e) { EXT.izinHata = (HATA[e.message] || e.message || "Evci listesi alınamadı.") + " Son alınan liste kullanılıyor."; } } }
+  if (Array.isArray(L)) { EXT.izin = L; EXT.izinT = Date.now(); EXT.izinHata = ""; try { localStorage.setItem("dolap-izin", JSON.stringify({ t: EXT.izinT, L })); } catch (e) { } }
+  else if (!EXT.izin) try { const c = JSON.parse(localStorage.getItem("dolap-izin") || "null"); if (c) { EXT.izin = c.L; EXT.izinT = c.t; } } catch (e) { }
+}
+async function fotoCek() {
+  const P = UST();
+  try { const m = P && P.__pansFotolar ? await P.__pansFotolar() : null; if (m && typeof m === "object") EXT.foto = m; } catch (e) { }
+  try { const L = P && P.__pansOgrenciler ? await P.__pansOgrenciler() : null; if (Array.isArray(L)) EXT.pans = L; } catch (e) { }
+}
+const PASIF_IZ = { IPTAL: 1, DONDU: 1, GEC_DONDU: 1 };
+/* öğrenci şu an evci/çarşı izninde mi? (İzinler bölümünden) */
+function disarida(no, now) {
+  if (!no || !EXT.izin) return null; now = now || Date.now(); let en = null;
+  for (const r of EXT.izin) {
+    if (String(r.no) !== String(no) || PASIF_IZ[r.durum] || !r.cikis || r.cikis > now) continue;
+    const gec = r.donus && now > r.donus;
+    if (gec && now - r.donus > 3 * 864e5) continue; /* 3 günden eski kayıtları sayma */
+    if (!en || r.cikis > en.cikis) en = Object.assign({ gec }, r);
+  }
+  return en;
+}
+function elleIzin(no, gun) { gun = gun || bugun(); return S().izin.find(z => String(z.no) === String(no) && z.bas <= gun && (!z.bit || gun <= z.bit)) || null; }
+const TUM = () => { const L = []; S().dolaplar.forEach(d => d.ogr.forEach(o => { if (!o.pasif && o.no) L.push(Object.assign({ dolap: d.ad, dolapId: d.id }, o)); })); return L; };
+const fotoHtml = (no, ad) => EXT.foto[no] ? '<img class="ft" alt="" src="' + EXT.foto[no] + '">' : '<span class="ft">' + esc(String(ad || "?").split(" ").map(x => x[0]).slice(0, 2).join("")) + "</span>";
+
+/* ---------- geometri: 4 köşeden göz ızgarası (izdüşüm dönüşümü) ---------- */
+function homog(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+  for (let c = 0; c < 8; c++) { let m = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+    [A[c], A[m]] = [A[m], A[c]]; [b[c], b[m]] = [b[m], b[c]]; const p = A[c][c] || 1e-12;
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / p; if (f) { for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; } } }
+  const h = b.map((v, i) => v / A[i][i]); h.push(1); return h;
+}
+const hp = (H, x, y) => { const w = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; };
+
+/* ---------- kontrol durumu ---------- */
+const U = { tab: "kontrol", dolapId: "E1", W: 0, H: 0, img: null, px: null, kose: null, skor: null, ov: {}, elle: false, ellD: {}, drag: -1, gid: "", gecBas: "", gecBit: "", izinAra: "" };
+const dol = () => S().dolaplar.find(d => d.id === U.dolapId) || S().dolaplar[0];
+const HASSAS = [{ ad: "Düşük", f: 1.4 }, { ad: "Normal", f: 1 }, { ad: "Yüksek", f: 0.62 }];
+function sinif(s) { const f = HASSAS[S().ayar.hassas == null ? 1 : S().ayar.hassas].f; return s < 0.06 * f ? "bos" : s > 0.14 * f ? "dolu" : "belirsiz"; }
+function doluluk(i) {
+  if (U.elle) return U.ellD[i] || "dolu";
+  if (U.ov[i]) return U.ov[i];
+  return U.skor ? sinif(U.skor[i]) : null;
+}
+function tara() {
+  const d = dol(), R = d.sat, C = d.sut, H = homog([[0, 0], [C, 0], [C, R], [0, R]], U.kose), W = U.W, Hh = U.H, px = U.px;
+  const L = (x, y) => { x = Math.max(0, Math.min(W - 1, x | 0)); y = Math.max(0, Math.min(Hh - 1, y | 0)); const i = (y * W + x) * 4; return i; };
+  const ref = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (let a = 0; a < 10; a++) for (let b = 0; b < 10; b++) {
+    const [x, y] = hp(H, c + 0.1 + 0.8 * a / 9, r + 0.1 + 0.75 * b / 9), i = L(x, y); ref.push(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]); }
+  ref.sort((a, b) => a - b); const rf = ref[Math.floor(ref.length * 0.75)] || 200;
+  const N = 26, sk = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { let n = 0;
+    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
+      const [x, y] = hp(H, c + 0.12 + 0.76 * a / (N - 1), r + 0.12 + 0.68 * b / (N - 1)), i = L(x, y), R0 = px[i], G = px[i + 1], B = px[i + 2];
+      const lum = 0.299 * R0 + 0.587 * G + 0.114 * B, chr = Math.max(R0, G, B) - Math.min(R0, G, B);
+      if (lum < rf * 0.6 || chr > 70) n++; }
+    sk.push(n / (N * N)); }
+  U.skor = sk;
+}
+/* göz → öğrenci → durum */
+function sonuclar() {
+  const d = dol(), n = d.sat * d.sut, out = [], gun = bugun(), now = Date.now();
+  for (let i = 0; i < n; i++) {
+    const sira = i + 1, o = d.ogr.find(x => x.sira === sira && !x.pasif), dl = doluluk(i);
+    if (!o) { if (dl === "dolu") out.push({ sira, durum: "SAHIPSIZ", ad: "", not: "Bu göz kimseye ait değil ama dolu görünüyor" }); continue; }
+    const k = { sira, no: o.no, ad: o.ad, oda: o.oda, sinif: o.sinif };
+    const dis = disarida(o.no, now), ez = elleIzin(o.no, gun);
+    if (dl === "dolu") { k.durum = "BIRAKTI"; if (dis && !dis.gec) k.not = "İzinler bölümünde " + (dis.tur === "CARSI" ? "çarşıda" : "evcide") + " görünüyor"; }
+    else if (dis) { k.durum = dis.tur === "CARSI" ? "CARSI" : "EVCI"; k.not = (dis.gec ? "Dönüşü gecikmiş · " : "") + (dis.donus ? "dönüş " + trZ(dis.donus) : ""); }
+    else if (ez) { k.durum = "IZINLI"; k.not = ez.sebep || "Elle izin"; }
+    else if (dl === "belirsiz") { k.durum = "BELIRSIZ"; k.not = "Fotoğrafta net değil, kontrol edin"; }
+    else k.durum = "BIRAKMADI";
+    out.push(k);
+  }
+  d.ogr.filter(o => !o.pasif && o.sira > n).forEach(o => out.push({ sira: o.sira, no: o.no, ad: o.ad, oda: o.oda, sinif: o.sinif, durum: "BELIRSIZ", not: "Göz " + o.sira + " ızgaranın dışında; Dolaplar sekmesinde satır sayısını artırın" }));
+  return out;
+}
+const DURUM = { BIRAKTI: "Bıraktı", BIRAKMADI: "Bırakmadı", EVCI: "Evci", CARSI: "Çarşı", IZINLI: "İzinli", BELIRSIZ: "Belirsiz", SAHIPSIZ: "Sahipsiz telefon" };
+const RENK = { BIRAKTI: "46,125,50", BIRAKMADI: "211,38,30", EVCI: "37,99,168", CARSI: "37,99,168", IZINLI: "109,40,217", BELIRSIZ: "214,150,0", SAHIPSIZ: "90,90,90" };
+
+/* ---------- çizim ---------- */
+function ciz_cv(tutamak) {
+  const cv = $("#cv"); if (!cv || !U.img) return; const g = cv.getContext("2d"), d = dol();
+  g.drawImage(U.img, 0, 0);
+  const R = d.sat, C = d.sut, H = homog([[0, 0], [C, 0], [C, R], [0, R]], U.kose), sc = cv.width / (cv.getBoundingClientRect().width || cv.width);
+  if (U.skor) { const so = {}; sonuclar().forEach(k => so[k.sira] = k);
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const i = r * C + c, k = so[i + 1]; if (!k) continue;
+      const P = [hp(H, c, r), hp(H, c + 1, r), hp(H, c + 1, r + 1), hp(H, c, r + 1)];
+      g.beginPath(); P.forEach((p, j) => j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+      g.fillStyle = "rgba(" + RENK[k.durum] + "," + (k.durum === "BIRAKTI" ? 0.18 : 0.38) + ")"; g.fill(); } }
+  g.lineWidth = Math.max(2, 2.2 * sc); g.strokeStyle = "rgba(225,29,72,.95)";
+  for (let r = 0; r <= R; r++) { const a = hp(H, 0, r), b = hp(H, C, r); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  for (let c = 0; c <= C; c++) { const a = hp(H, c, 0), b = hp(H, c, R); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  g.font = "700 " + Math.round(15 * sc) + "px Barlow, Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const [x, y] = hp(H, c + 0.5, r + 0.88), t = String(r * C + c + 1);
+    g.lineWidth = 4 * sc; g.strokeStyle = "rgba(255,255,255,.9)"; g.strokeText(t, x, y); g.fillStyle = "#9F1239"; g.fillText(t, x, y); }
+  if (tutamak !== false) U.kose.forEach((p, j) => { g.beginPath(); g.arc(p[0], p[1], 15 * sc, 0, 7); g.fillStyle = "rgba(255,255,255,.9)"; g.fill(); g.lineWidth = 3 * sc; g.strokeStyle = "#BE123C"; g.stroke();
+    g.fillStyle = "#BE123C"; g.font = "700 " + Math.round(14 * sc) + "px Barlow, Arial"; g.fillText(String(j + 1), p[0], p[1]); });
+}
+function noktaOf(e) { const cv = $("#cv"), r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height, cv.width / r.width]; }
+function cvBagla() {
+  const cv = $("#cv"); if (!cv) return; let bas = null;
+  cv.addEventListener("pointerdown", e => { const [x, y, sc] = noktaOf(e); bas = [x, y]; U.drag = -1; let en = 32 * sc;
+    U.kose.forEach((p, j) => { const dd = Math.hypot(p[0] - x, p[1] - y); if (dd < en) { en = dd; U.drag = j; } });
+    if (U.drag >= 0) { cv.setPointerCapture(e.pointerId); e.preventDefault(); } });
+  cv.addEventListener("pointermove", e => { if (U.drag < 0) return; const [x, y] = noktaOf(e); U.kose[U.drag] = [Math.max(0, Math.min(U.W, x)), Math.max(0, Math.min(U.H, y))]; ciz_cv(); });
+  const bit = e => { const [x, y, sc] = noktaOf(e);
+    if (U.drag >= 0) { U.drag = -1; if (U.skor) { tara(); sonucCiz(); } ciz_cv(); return; }
+    if (bas && Math.hypot(x - bas[0], y - bas[1]) < 10 * sc && U.skor) { /* göze dokunma: dolu ↔ boş */
+      const d = dol(), Hi = homog(U.kose, [[0, 0], [d.sut, 0], [d.sut, d.sat], [0, d.sat]]), [u, v] = hp(Hi, x, y);
+      if (u >= 0 && v >= 0 && u < d.sut && v < d.sat) { const i = Math.floor(v) * d.sut + Math.floor(u); U.ov[i] = doluluk(i) === "dolu" ? "bos" : "dolu"; ciz_cv(); sonucCiz(); } }
+    bas = null; };
+  cv.addEventListener("pointerup", bit); cv.addEventListener("pointercancel", () => { U.drag = -1; bas = null; });
+}
+async function fotoYukle(f) {
+  if (!f) return;
+  let im; try { im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); }); }
+  catch (e) { toast("Fotoğraf açılamadı."); return; }
+  const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k);
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
+  U.img = c; U.W = W; U.H = H; U.px = g.getImageData(0, 0, W, H).data; U.skor = null; U.ov = {}; U.elle = false;
+  const d = dol(); U.kose = d.kose ? d.kose.map(p => [p[0] * W, p[1] * H]) : [[W * 0.18, H * 0.06], [W * 0.82, H * 0.06], [W * 0.8, H * 0.9], [W * 0.2, H * 0.9]];
+  ciz();
+}
+function taraBas() {
+  if (!U.img) return; const d = dol(); d.kose = U.kose.map(p => [+(p[0] / U.W).toFixed(4), +(p[1] / U.H).toFixed(4)]); KD.yaz();
+  tara(); U.ov = {}; ciz_cv(); sonucCiz(); const r = $("#sonuc"); if (r && window.innerWidth < 860) r.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- ekranlar ---------- */
+function ciz() {
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === U.tab)));
+  const g = $("#govde");
+  if (U.tab === "kontrol") g.innerHTML = kontrolHtml();
+  else if (U.tab === "izin") g.innerHTML = izinHtml();
+  else if (U.tab === "gecmis") g.innerHTML = gecmisHtml();
+  else g.innerHTML = dolapHtml();
+  if (U.tab === "kontrol") { if (U.img) { const cv = $("#cv"); cv.width = U.W; cv.height = U.H; cvBagla(); requestAnimationFrame(() => ciz_cv()); } sonucCiz(); }
+}
+function bugunKontrol(id) { const t = bugun(); return S().kontrol.filter(k => k.dolap === id && iso(new Date(k.t)) === t).sort((a, b) => b.t - a.t)[0]; }
+function kontrolHtml() {
+  const d = dol(), hs = S().ayar.hassas == null ? 1 : S().ayar.hassas;
+  const ch = S().dolaplar.map(x => { const k = bugunKontrol(x.id); const n = k ? k.sonuc.filter(s => s.durum === "BIRAKMADI").length : 0;
+    return '<button class="chip" data-a="dolapSec" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === d.id) + '">' + esc(x.ad) + (k ? ' <small>' + saat(k.t) + "</small>" + (n ? ' <span class="k">' + n + "</span>" : " ✓") : "") + "</button>"; }).join("");
+  const izd = EXT.izin ? '<span class="mut">Evci/çarşı listesi: ' + EXT.izin.length + " kayıt, " + saat(EXT.izinT) + "</span>" : '<span class="hata">Evci listesi henüz alınamadı</span>';
+  return '<div class="panel"><div class="row" style="margin-bottom:8px"><b>Dolap</b><span class="sp"></span>' + izd + ' <button class="btn sm" data-a="izinYenile">Yenile</button></div><div class="chips">' + ch + "</div>" +
+    (EXT.izinHata ? '<p class="hint hata">' + esc(EXT.izinHata) + "</p>" : "") + "</div>" +
+    '<div class="kont"><div class="panel"><div class="row" style="margin-bottom:8px"><button class="btn pri big" data-a="foto">📷 Fotoğraf çek</button><button class="btn" data-a="galeri">Galeriden seç</button><button class="btn" data-a="elle">Fotoğrafsız işaretle</button></div>' +
+    (U.elle ? elleHtml(d) : U.img ? '<div class="adim">' + (U.skor ? "Yanlış renklenen göze dokunarak <b>dolu ↔ boş</b> çevirin. Izgara kaydıysa köşeleri sürükleyin." : "Kırmızı ızgaranın 4 köşesini (1–4) sürükleyip <b>" + d.sat + " satır × " + d.sut + " sütun</b> gözün kenarlarına oturtun, sonra <b>Gözleri tara</b>'ya basın.") + '</div><div class="cvw"><canvas id="cv"></canvas></div><div class="row" style="margin-top:10px"><button class="btn pri big" data-a="tara">Gözleri tara</button><span class="sp"></span><span class="mut" style="font-size:13.5px">Hassasiyet</span><div class="seg" id="hassas">' + HASSAS.map((h, i) => '<button data-a="hassas" data-i="' + i + '" aria-pressed="' + (i === hs) + '">' + h.ad + "</button>").join("") + "</div></div><p class=\"hint\">Açık renkli telefonlar boş görünüyorsa hassasiyeti Yüksek yapın. Fotoğraf yalnızca bu cihazda işlenir.</p>" :
+      '<div class="cvw"><div class="bosfoto"><b>' + esc(d.ad) + "</b>Dolabın kapağını açıp tüm gözler görünecek şekilde, karşıdan fotoğraf çekin.<br>Izgara: " + d.sat + " satır × " + d.sut + " sütun (" + d.sat * d.sut + " göz)</div></div>") +
+    '</div><div class="panel" id="sonuc"></div></div>';
+}
+function elleHtml(d) {
+  let h = '<div class="adim">Telefonu <b>olmayan</b> gözlere dokunun (kırmızı = boş).</div><div class="mgrid" style="grid-template-columns:repeat(' + d.sut + ',minmax(0,1fr))">';
+  for (let i = 0; i < d.sat * d.sut; i++) { const o = d.ogr.find(x => x.sira === i + 1 && !x.pasif), bos = U.ellD[i] === "bos";
+    h += '<button data-a="elleGoz" data-i="' + i + '" class="' + (bos ? "bos" : "") + (o ? "" : " yok") + '"><b>' + (i + 1) + "</b>" + (o ? esc(o.ad.split(" ")[0]) : "—") + "</button>"; }
+  return h + "</div>";
+}
+function sonucCiz() {
+  const el = $("#sonuc"); if (!el) return; const d = dol();
+  if (!U.skor && !U.elle) { const k = bugunKontrol(d.id);
+    el.innerHTML = "<h2>Sonuç</h2><p class=\"mut\">Fotoğraf çekip gözleri tarayınca telefonunu bırakmayanlar burada listelenir.</p>" + (k ? '<p>Bugün ' + saat(k.t) + " kontrolü: <b>" + k.sonuc.filter(s => s.durum === "BIRAKMADI").length + "</b> bırakmadı. <button class=\"btn sm\" data-a=\"kayitGor\" data-id=\"" + k.id + "\">Göster</button></p>" : ""); return; }
+  const L = sonuclar(), say = {}; L.forEach(k => say[k.durum] = (say[k.durum] || 0) + 1);
+  const grup = t => L.filter(k => k.durum === t);
+  const kisi = (k, eyl) => '<div class="kisi">' + fotoHtml(k.no, k.ad) + '<div class="bil"><b>' + esc(k.ad || "Göz " + k.sira) + "</b><small>" + [k.no ? "No " + esc(k.no) : "", k.oda ? esc(k.oda) : "", k.sinif ? esc(k.sinif) + ". sınıf" : "", "Göz " + k.sira].filter(Boolean).join(" · ") + (k.not ? "<br>" + esc(k.not) : "") + '</small></div><div class="eyl">' + (eyl || "") + "</div></div>";
+  let h = "<h2>Sonuç · " + esc(d.ad) + '</h2><div class="ozet">' + Object.keys(DURUM).filter(t => say[t]).map(t => '<span class="d-' + t + '">' + DURUM[t] + " " + say[t] + "</span>").join("") + "</div>";
+  const bm = grup("BIRAKMADI");
+  h += "<h3>Telefonunu bırakmayanlar (" + bm.length + ")</h3>" + (bm.length ? bm.map(k => kisi(k, '<button class="btn sm" data-a="izinVer" data-no="' + esc(k.no) + '">İzin ver</button><button class="btn sm" data-a="isaret" data-i="' + (k.sira - 1) + '" data-v="dolu">Bıraktı</button>')).join("") : '<p class="mut">Yok. 👍</p>');
+  const be = grup("BELIRSIZ"); if (be.length) h += "<h3>Kontrol edin (" + be.length + ")</h3>" + be.map(k => kisi(k, k.sira <= d.sat * d.sut ? '<button class="btn sm" data-a="isaret" data-i="' + (k.sira - 1) + '" data-v="dolu">Dolu</button><button class="btn sm" data-a="isaret" data-i="' + (k.sira - 1) + '" data-v="bos">Boş</button>' : "")).join("");
+  const sh = grup("SAHIPSIZ"); if (sh.length) h += "<h3>Sahibi olmayan gözde telefon (" + sh.length + ")</h3>" + sh.map(k => kisi(k, '<button class="btn sm" data-a="isaret" data-i="' + (k.sira - 1) + '" data-v="bos">Boş</button>')).join("");
+  [["EVCI", "Evci"], ["CARSI", "Çarşı"], ["IZINLI", "İzinli"], ["BIRAKTI", "Bırakanlar"]].forEach(([t, ad]) => { const g = grup(t); if (g.length) h += '<details class="lst"><summary>' + ad + " (" + g.length + ")</summary>" + g.map(k => kisi(k, t === "IZINLI" ? '<button class="btn sm dng" data-a="izinKaldir" data-no="' + esc(k.no) + '">İzni kaldır</button>' : "")).join("") + "</details>"; });
+  h += '<div class="row" style="margin-top:12px"><label class="f" style="flex:1;min-width:160px">Kontrol eden<input type="text" id="eden" value="' + esc(S().ayar.eden || KURUM().kisi || "") + '"></label></div><div class="row" style="margin-top:10px"><button class="btn pri big" data-a="kaydet">Kontrolü kaydet</button><button class="btn" data-a="yazdirAnlik">Yazdır / PDF</button></div>';
+  el.innerHTML = h;
+}
+
+/* ---------- izinler ---------- */
+function izinHtml() {
+  const gun = bugun(), now = Date.now(), T = TUM();
+  const dis = T.map(o => ({ o, z: disarida(o.no, now) })).filter(x => x.z);
+  const q = nrm(U.izinAra), aday = q ? T.filter(o => nrm(o.ad + " " + o.no).includes(q)).slice(0, 8) : [];
+  const ak = S().izin.filter(z => !z.bit || z.bit >= gun).sort((a, b) => (a.bas > b.bas ? 1 : -1)), es = S().izin.filter(z => z.bit && z.bit < gun);
+  return '<div class="panel"><h2>Elle izin ver</h2><p class="hint" style="margin:0 0 8px">Telefonunu bırakmasına izin verdiğiniz öğrenci kontrolde <b>İzinli</b> görünür, bırakmadı listesine düşmez.</p>' +
+    '<input type="search" id="izinAra" placeholder="Öğrenci adı ya da numarası" value="' + esc(U.izinAra) + '" style="width:100%">' +
+    (aday.length ? '<div style="margin-top:6px">' + aday.map(o => '<div class="kisi">' + fotoHtml(o.no, o.ad) + '<div class="bil"><b>' + esc(o.ad) + "</b><small>No " + esc(o.no) + " · " + esc(o.oda) + " · " + esc(o.dolap) + " göz " + o.sira + '</small></div><div class="eyl"><button class="btn sm pri" data-a="izinVer" data-no="' + esc(o.no) + '">İzin ver</button></div></div>').join("") + "</div>" : q ? '<p class="mut">Eşleşen öğrenci yok.</p>' : "") + "</div>" +
+    '<div class="panel"><div class="row"><h2 style="margin:0">Verilen izinler (' + ak.length + ')</h2><span class="sp"></span><button class="btn sm" data-a="yazdirIzin">Yazdır / PDF</button></div>' +
+    (ak.length ? '<div class="tw"><table class="t"><thead><tr><th>Öğrenci</th><th>Tarih</th><th>Sebep</th><th></th></tr></thead><tbody>' + ak.map(z => "<tr><td><b>" + esc(z.ad) + '</b><br><small class="mut">No ' + esc(z.no) + "</small></td><td>" + izinTarih(z) + "</td><td>" + esc(z.sebep || "") + '</td><td><button class="btn sm dng" data-a="izinSil" data-id="' + z.id + '">Kaldır</button></td></tr>').join("") + "</tbody></table></div>" : '<p class="mut">Şu an elle verilmiş izin yok.</p>') +
+    (es.length ? '<p class="hint">' + es.length + ' izin süresi doldu. <button class="btn sm" data-a="izinTemizle">Temizle</button></p>' : "") + "</div>" +
+    '<div class="panel"><div class="row"><h2 style="margin:0">Şu an evci / çarşı izninde (' + dis.length + ')</h2><span class="sp"></span><button class="btn sm" data-a="izinYenile">Yenile</button></div><p class="hint" style="margin:0 0 6px">' + (GOMULU() ? "İzinler bölümündeki" : "Pansiyonun izin tablosundaki") + ' evci ve çarşı kayıtlarından gelir' + (EXT.izinT ? " · " + trZ(EXT.izinT) : "") + ".</p>" +
+    (dis.length ? dis.map(({ o, z }) => '<div class="kisi">' + fotoHtml(o.no, o.ad) + '<div class="bil"><b>' + esc(o.ad) + '</b><small>' + esc(o.dolap) + " göz " + o.sira + " · " + (z.tur === "CARSI" ? "Çarşı" : "Evci") + (z.donus ? " · dönüş " + trZ(z.donus) : "") + (z.gec ? " · <b>gecikti</b>" : "") + "</small></div></div>").join("") : '<p class="mut">' + (EXT.izin ? "Dolaplardaki öğrencilerden izinde olan yok." : "İzin listesi alınamadı.") + "</p>") + "</div>" + bagHtml();
+}
+function paylasLink() { const bg = bagOku(); const base = GOMULU() || !/^https?:/.test(location.protocol) ? PAYLAS_ADRES : location.href.split("#")[0]; return base + (bg ? "#bag=" + b64e(bg) : ""); }
+function bagHtml() {
+  const bg = bagOku() || { mod: "tablo", sheet: "", sayfa: "IZINLER", url: "", anahtar: "" }, sc = (U.bagMod || bg.mod) === "script";
+  const pay = '<h3>Arkadaşlara gönder</h3><p class="hint" style="margin:0 0 8px">Bu bağlantı Telefon dolabını tek başına açar; dolap listeleri ve evci listesi bağlantısı hazır gelir. Telefonda Safari’de açıp Paylaş → Ana Ekrana Ekle ile uygulama gibi kullanılır.' + (bg.anahtar ? " Bağlantı, izin tablosunun erişim anahtarını da taşır; yalnızca okul personeline gönderin." : "") + '</p><div class="row"><button class="btn pri" data-a="linkKopya">Bağlantıyı kopyala</button><a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;color:inherit" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("Telefon dolabı kontrol uygulaması: " + paylasLink()) + '">WhatsApp ile gönder</a><button class="btn" data-a="dosyaIndir">Tek dosya olarak indir</button></div>';
+  if (GOMULU()) return '<div class="panel">' + pay + "</div>";
+  return '<div class="panel"><h2>Bağlantı</h2><p class="hint" style="margin:0 0 8px">Evci ve çarşı izinleri pansiyonun Google tablosundaki IZINLER sayfasından okunur.</p>' +
+    '<div class="seg" id="bagTur"><button data-a="bagTur" data-v="tablo" aria-pressed="' + !sc + '">Tablo bağlantısı</button><button data-a="bagTur" data-v="script" aria-pressed="' + sc + '">Apps Script</button></div>' +
+    '<div style="display:grid;gap:8px;margin-top:10px">' + (sc ? '<label class="f">Apps Script adresi (/exec)<input type="text" id="bUrl" value="' + esc(bg.url) + '"></label><label class="f">Erişim anahtarı<input type="text" id="bAnahtar" value="' + esc(bg.anahtar) + '"></label>'
+      : '<label class="f">Google tablo bağlantısı<input type="text" id="bSheet" placeholder="https://docs.google.com/spreadsheets/d/…" value="' + esc(bg.sheet) + '"></label><label class="f">Sayfa adı<input type="text" id="bSayfa" value="' + esc(bg.sayfa || "IZINLER") + '"></label>') +
+    '<label class="f">Okul adı (çıktılarda)<input type="text" id="bOkul" value="' + esc(S().ayar.okul || VARS_OKUL) + '"></label></div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="bagKaydet">Kaydet ve dene</button></div>' + pay + "</div>";
+}
+const izinTarih = z => z.bit === z.bas ? trT(z.bas) : z.bit ? trT(z.bas) + " – " + trT(z.bit) : trT(z.bas) + " – süresiz";
+function izinDlg(no) {
+  const o = TUM().find(x => String(x.no) === String(no)); if (!o) return; const t = bugun();
+  dlgAc('<header><h3>İzin ver</h3></header><div class="gv"><div class="kisi">' + fotoHtml(o.no, o.ad) + '<div class="bil"><b>' + esc(o.ad) + "</b><small>No " + esc(o.no) + " · " + esc(o.oda) + '</small></div></div>' +
+    '<div class="seg" id="izTur"><button data-v="aksam" aria-pressed="true">Bugün</button><button data-v="aralik" aria-pressed="false">Tarih aralığı</button><button data-v="suresiz" aria-pressed="false">Süresiz</button></div>' +
+    '<div class="row" id="izTar" hidden><label class="f">Başlangıç<input type="date" id="izBas" value="' + t + '"></label><label class="f">Bitiş<input type="date" id="izBit" value="' + t + '"></label></div>' +
+    '<label class="f">Sebep<input type="text" id="izSebep" placeholder="ör. ders çalışma, aile görüşmesi, sağlık"></label></div><footer><button class="btn" data-x="1">Vazgeç</button><button class="btn pri" id="izTamam">İzin ver</button></footer>');
+  let tur = "aksam";
+  $("#izTur").onclick = e => { const b = e.target.closest("button"); if (!b) return; tur = b.dataset.v; $("#izTur").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); $("#izTar").hidden = tur === "aksam"; $("#izBit").parentNode.hidden = tur === "suresiz"; };
+  $("#izTamam").onclick = () => { const bas = tur === "aksam" ? t : $("#izBas").value || t, bit = tur === "aksam" ? t : tur === "suresiz" ? "" : $("#izBit").value || bas;
+    if (bit && bit < bas) { toast("Bitiş, başlangıçtan önce olamaz."); return; }
+    S().izin.push({ id: kimlik(), no: String(o.no), ad: o.ad, bas, bit, sebep: $("#izSebep").value.trim(), t: Date.now() }); KD.yaz(); dlgKapat(); toast(o.ad + " izinli yapıldı."); ciz(); };
+}
+
+/* ---------- geçmiş ---------- */
+function gecmisHtml() {
+  const t = new Date(); if (!U.gecBas) { U.gecBas = iso(new Date(t.getFullYear(), t.getMonth(), 1)); U.gecBit = bugun(); }
+  const K = S().kontrol.filter(k => { const g = iso(new Date(k.t)); return g >= U.gecBas && g <= U.gecBit && (!U.gid || k.dolap === U.gid); }).sort((a, b) => b.t - a.t);
+  const ogr = {}; K.forEach(k => k.sonuc.filter(s => s.durum === "BIRAKMADI").forEach(s => { const o = ogr[s.no] || (ogr[s.no] = { no: s.no, ad: s.ad, oda: s.oda, sinif: s.sinif, dolap: k.dolapAd, n: 0, g: [] }); o.n++; o.g.push(trZ(k.t).slice(0, 5)); }));
+  const OL = Object.values(ogr).sort((a, b) => b.n - a.n || a.ad.localeCompare(b.ad, "tr"));
+  return '<div class="panel"><div class="row"><label class="f">Başlangıç<input type="date" id="gBas" value="' + U.gecBas + '"></label><label class="f">Bitiş<input type="date" id="gBit" value="' + U.gecBit + '"></label><label class="f">Dolap<select id="gDol"><option value="">Tümü</option>' + S().dolaplar.map(d => '<option value="' + esc(d.id) + '"' + (d.id === U.gid ? " selected" : "") + ">" + esc(d.ad) + "</option>").join("") + '</select></label><span class="sp"></span><button class="btn" data-a="yazdirGecmis">Yazdır / PDF</button></div></div>' +
+    '<div class="panel"><h2>Öğrenci bazında: telefonunu bırakmadı (' + OL.length + ' öğrenci)</h2>' + (OL.length ? '<div class="tw"><table class="t"><thead><tr><th>Öğrenci</th><th>Oda</th><th>Dolap</th><th class="n">Kez</th><th>Tarihler</th></tr></thead><tbody>' + OL.map(o => "<tr><td><b>" + esc(o.ad) + '</b><br><small class="mut">No ' + esc(o.no) + "</small></td><td>" + esc(o.oda) + "</td><td>" + esc(o.dolap) + '</td><td class="n"><b>' + o.n + "</b></td><td>" + esc(o.g.join(", ")) + "</td></tr>").join("") + "</tbody></table></div>" : '<p class="mut">Bu aralıkta kayıt yok.</p>') + "</div>" +
+    '<div class="panel"><h2>Kontroller (' + K.length + ')</h2>' + (K.length ? '<div class="tw"><table class="t"><thead><tr><th>Tarih</th><th>Dolap</th><th class="n">Bırakmadı</th><th class="n">Evci/izinli</th><th>Kontrol eden</th></tr></thead><tbody>' + K.map(k => { const s = k.sonuc; return '<tr class="tik" data-k="' + k.id + '"><td>' + trZ(k.t) + "</td><td>" + esc(k.dolapAd) + '</td><td class="n"><b>' + s.filter(x => x.durum === "BIRAKMADI").length + '</b></td><td class="n">' + s.filter(x => /EVCI|CARSI|IZINLI/.test(x.durum)).length + "</td><td>" + esc(k.eden || "") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="mut">Kayıtlı kontrol yok.</p>') + "</div>";
+}
+function kayitGor(id) {
+  const k = S().kontrol.find(x => x.id === id); if (!k) return;
+  const L = (t) => k.sonuc.filter(s => s.durum === t);
+  dlgAc('<header><h3>' + esc(k.dolapAd) + " · " + trZ(k.t) + '</h3><button class="btn sm" data-x="1">Kapat</button></header><div class="gv">' + (k.foto ? '<img class="gfoto" alt="Dolap fotoğrafı" src="' + k.foto + '">' : "") +
+    Object.keys(DURUM).filter(t => L(t).length).map(t => '<div><span class="etk d-' + t + '">' + DURUM[t] + " " + L(t).length + "</span> " + (t === "BIRAKTI" ? "" : L(t).map(s => esc(s.ad || "Göz " + s.sira)).join(", ")) + "</div>").join("") +
+    '<p class="hint">Kontrol eden: ' + esc(k.eden || "—") + '</p></div><footer><button class="btn dng" data-a="kayitSil" data-id="' + k.id + '">Kaydı sil</button><span class="sp"></span><button class="btn pri" data-a="yazdirKayit" data-id="' + k.id + '">Yazdır / PDF</button></footer>', true);
+}
+
+/* ---------- dolaplar ---------- */
+function dolapHtml() {
+  const d = dol();
+  return '<div class="panel"><div class="chips">' + S().dolaplar.map(x => '<button class="chip" data-a="dolapSec" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === d.id) + '">' + esc(x.ad) + "</button>").join("") + '<button class="chip" data-a="dolapEkle">+ Yeni dolap</button></div></div>' +
+    '<div class="panel"><div class="row"><label class="f" style="flex:1;min-width:180px">Dolap adı<input type="text" data-dl="ad" value="' + esc(d.ad) + '"></label><label class="f">Bölüm<select data-dl="cins"><option value="E"' + (d.cins === "E" ? " selected" : "") + '>Erkek</option><option value="K"' + (d.cins === "K" ? " selected" : "") + '>Kız</option></select></label><label class="f">Satır<input type="number" min="1" max="12" data-dl="sat" value="' + d.sat + '" style="width:76px"></label><label class="f">Sütun<input type="number" min="1" max="8" data-dl="sut" value="' + d.sut + '" style="width:76px"></label></div>' +
+    '<p class="hint">Satır × sütun, fotoğrafta taranacak göz sayısıdır (' + d.sat * d.sut + ' göz). Göz numarası soldan sağa, yukarıdan aşağı artar. Pasif işaretli öğrenci kontrolde sayılmaz.</p>' +
+    '<div class="tw" style="margin-top:10px"><table class="t ed"><thead><tr><th style="width:62px">Göz</th><th style="width:84px">No</th><th>Adı soyadı</th><th style="width:76px">Oda</th><th style="width:62px">Sınıf</th><th style="width:50px">Pasif</th><th style="width:40px"></th></tr></thead><tbody>' +
+    d.ogr.slice().sort((a, b) => a.sira - b.sira).map(o => { const i = d.ogr.indexOf(o); return '<tr class="' + (o.pasif ? "pas" : "") + '"><td><input type="number" min="1" data-o="' + i + '" data-k="sira" value="' + o.sira + '"></td><td><input type="text" inputmode="numeric" data-o="' + i + '" data-k="no" value="' + esc(o.no) + '"></td><td><input type="text" data-o="' + i + '" data-k="ad" value="' + esc(o.ad) + '"></td><td><input type="text" data-o="' + i + '" data-k="oda" value="' + esc(o.oda) + '"></td><td><input type="text" data-o="' + i + '" data-k="sinif" value="' + esc(o.sinif) + '"></td><td style="text-align:center"><input type="checkbox" data-o="' + i + '" data-k="pasif"' + (o.pasif ? " checked" : "") + '></td><td><button class="btn sm dng" data-a="ogrSil" data-i="' + i + '" aria-label="Sil">✕</button></td></tr>'; }).join("") +
+    '</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-a="ogrEkle">+ Öğrenci ekle</button><button class="btn" data-a="pansGuncelle">Pansiyon listesinden ad/oda güncelle</button><span class="sp"></span><button class="btn" data-a="yazdirListe">Dolap listesini yazdır</button><button class="btn dng" data-a="dolapSil">Dolabı sil</button></div></div>';
+}
+
+/* ---------- çıktı ---------- */
+const CIKTI_CSS = "*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;font-size:9.5pt}h1{font-size:14pt;text-align:center;margin:0 0 2px}h2{font-size:11pt;margin:14px 0 6px;border-bottom:1.5px solid #9f1239;padding-bottom:2px;color:#9f1239}" +
+  ".ust{text-align:center;font-size:9pt;margin-bottom:8px;color:#333}.ust b{font-size:10.5pt;color:#111}table{border-collapse:collapse;width:100%;margin:4px 0 8px}th,td{border:1px solid #888;padding:3px 5px;vertical-align:middle}th{background:#e9e9e9;font-size:8.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+  "td{font-size:9pt}td.n,th.n{text-align:center}thead{display:table-header-group}tr{break-inside:avoid}td.f{width:52px;padding:2px;text-align:center}td.f img{width:46px;height:58px;object-fit:cover;display:block;margin:auto}.foto{max-width:100%;max-height:120mm;display:block;margin:6px auto}" +
+  ".imz{display:flex;justify-content:space-around;margin-top:26px;text-align:center;font-size:9pt}.imz div{min-width:180px}.alt{font-size:7.6pt;color:#555;margin-top:6px}";
+function cikti(ad, govde, yatay) {
+  const html = '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>' + esc(ad) + "</title><style>@page{size:A4 " + (yatay ? "landscape" : "portrait") + ";margin:12mm}" + CIKTI_CSS + "</style></head><body>" + govde + "</body></html>";
+  if (window.__belgeGoster && window.__belgeGoster(ad, html, !!yatay)) return;
+  const w = window.open("", "_blank"); if (w) { w.document.write(html); w.document.close(); setTimeout(() => w.print(), 400); } else toast("Açılır pencere engellendi.");
+}
+function ust(baslik, alt) { const K = KURUM(); return '<div class="ust"><b>' + esc(trU(K.okul || "")) + " PANSİYONU</b></div><h1>" + esc(baslik) + "</h1>" + (alt ? '<div class="ust">' + alt + "</div>" : ""); }
+const imza = eden => '<div class="imz"><div>Kontrol eden<br><br><b>' + esc(eden || "") + "</b><br>……………………</div><div>Belletmen öğretmen<br><br><br>……………………</div></div>";
+function kontrolCikti(k) {
+  const tb = (t, bas) => { const L = k.sonuc.filter(s => s.durum === t); if (!L.length) return "";
+    return "<h2>" + bas + " (" + L.length + ')</h2><table><thead><tr><th class="n">Göz</th><th class="n">No</th><th>Adı soyadı</th><th>Oda</th><th class="n">Sınıf</th><th>Açıklama</th></tr></thead><tbody>' + L.map(s => '<tr><td class="n">' + s.sira + '</td><td class="n">' + esc(s.no || "") + "</td><td>" + esc(s.ad || "") + "</td><td>" + esc(s.oda || "") + '</td><td class="n">' + esc(s.sinif || "") + "</td><td>" + esc(s.not || "") + "</td></tr>").join("") + "</tbody></table>"; };
+  const say = t => k.sonuc.filter(s => s.durum === t).length;
+  return ust("TELEFON DOLABI KONTROL TUTANAĞI", esc(k.dolapAd) + " · " + trZ(k.t) + " · Bıraktı " + say("BIRAKTI") + ", bırakmadı " + say("BIRAKMADI") + ", evci " + (say("EVCI") + say("CARSI")) + ", izinli " + say("IZINLI")) +
+    tb("BIRAKMADI", "Telefonunu bırakmayanlar") + tb("BELIRSIZ", "Kontrol edilecekler") + tb("SAHIPSIZ", "Sahibi olmayan gözde telefon") + tb("EVCI", "Evci") + tb("CARSI", "Çarşı izni") + tb("IZINLI", "İzinli") + (k.foto ? '<img class="foto" src="' + k.foto + '">' : "") + imza(k.eden);
+}
+function anlikKayit() {
+  const d = dol(); let foto = "";
+  if (U.img && !U.elle) { try { ciz_cv(false); const cv = $("#cv"), k = Math.min(1, 560 / cv.width), t = document.createElement("canvas"); t.width = Math.round(cv.width * k); t.height = Math.round(cv.height * k); t.getContext("2d").drawImage(cv, 0, 0, t.width, t.height); foto = t.toDataURL("image/jpeg", 0.62); ciz_cv(); } catch (e) { } }
+  const eden = ($("#eden") && $("#eden").value.trim()) || "";
+  return { id: kimlik(), t: Date.now(), dolap: d.id, dolapAd: d.ad, eden, elle: U.elle, sonuc: sonuclar(), foto };
+}
+
+/* ---------- pencere ---------- */
+function dlgAc(h, gen) { const b = $("#dlgBox"); b.className = "box" + (gen ? " gen" : ""); b.innerHTML = h; $("#dlg").classList.add("on"); }
+function dlgKapat() { $("#dlg").classList.remove("on"); $("#dlgBox").innerHTML = ""; }
+$("#dlg").addEventListener("click", e => { if (e.target.id === "dlg" || e.target.closest("[data-x]")) dlgKapat(); });
+
+/* ---------- eylemler ---------- */
+const A = {
+  dolapSec: b => { if (U.dolapId !== b.dataset.id) { U.dolapId = b.dataset.id; U.img = null; U.skor = null; U.ov = {}; U.elle = false; U.ellD = {}; } ciz(); },
+  foto: () => $("#foto").click(), galeri: () => $("#fotoGaleri").click(),
+  elle: () => { U.elle = true; U.img = null; U.skor = null; U.ellD = {}; ciz(); },
+  elleGoz: b => { const i = +b.dataset.i; U.ellD[i] = U.ellD[i] === "bos" ? "dolu" : "bos"; const y = window.scrollY; ciz(); window.scrollTo(0, y); },
+  tara: taraBas,
+  hassas: b => { S().ayar.hassas = +b.dataset.i; KD.yaz(); document.querySelectorAll("#hassas button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); if (U.skor) { ciz_cv(); sonucCiz(); } },
+  isaret: b => { const i = +b.dataset.i; if (U.elle) U.ellD[i] = b.dataset.v; else U.ov[i] = b.dataset.v; if (U.elle) ciz(); else { ciz_cv(); sonucCiz(); } },
+  izinVer: b => izinDlg(b.dataset.no),
+  izinKaldir: async b => { const z = elleIzin(b.dataset.no); if (!z || !await onay(z.ad + " için verilen izin kaldırılsın mı?", "Kaldır")) return; S().izin = S().izin.filter(x => x !== z); KD.yaz(); if (U.tab === "kontrol") sonucCiz(); else ciz(); if (U.skor) ciz_cv(); },
+  izinSil: async b => { const z = S().izin.find(x => x.id === b.dataset.id); if (!z || !await onay(z.ad + " için verilen izin kaldırılsın mı?", "Kaldır")) return; S().izin = S().izin.filter(x => x !== z); KD.yaz(); ciz(); },
+  izinTemizle: () => { const g = bugun(); S().izin = S().izin.filter(z => !z.bit || z.bit >= g); KD.yaz(); ciz(); },
+  izinYenile: async b => { b.disabled = true; b.textContent = "Alınıyor…"; await izinCek(); ciz(); toast(EXT.izin ? "Evci/çarşı listesi güncellendi." : "İzin listesi alınamadı."); },
+  kaydet: () => { const k = anlikKayit(); S().ayar.eden = k.eden; S().kontrol.push(k);
+    const F = S().kontrol.filter(x => x.foto).sort((a, b) => b.t - a.t); F.slice(60).forEach(x => delete x.foto); /* fotoğraflı son 60 kontrol saklanır */
+    KD.yaz(); const n = k.sonuc.filter(s => s.durum === "BIRAKMADI").length; toast("Kaydedildi · " + n + " öğrenci telefonunu bırakmadı."); ciz(); },
+  yazdirAnlik: () => { const k = anlikKayit(); cikti("Telefon_Dolabi_" + k.dolapAd.replace(/\W+/g, "_"), kontrolCikti(k)); },
+  kayitGor: b => kayitGor(b.dataset.id),
+  bagTur: b => { U.bagMod = b.dataset.v; ciz(); },
+  bagKaydet: async b => { const bg = bagOku() || { mod: "tablo" }, v = id => ($(id) ? $(id).value.trim() : null);
+    const yeni = { mod: U.bagMod || bg.mod || "tablo", sheet: v("#bSheet") != null ? v("#bSheet") : bg.sheet, sayfa: v("#bSayfa") || bg.sayfa || "IZINLER", url: v("#bUrl") != null ? v("#bUrl") : bg.url, anahtar: v("#bAnahtar") != null ? v("#bAnahtar") : bg.anahtar, gid: "" };
+    S().ayar.okul = v("#bOkul") || VARS_OKUL; KD.yaz(); $("#okulAd").textContent = S().ayar.okul;
+    try { localStorage.setItem(BAGK, JSON.stringify(yeni)); } catch (e) { }
+    b.disabled = true; b.textContent = "Deneniyor…"; await izinCek(); ciz(); toast(EXT.izinHata ? EXT.izinHata : "Bağlandı · " + EXT.izin.length + " izin kaydı alındı."); },
+  linkKopya: async () => { const t = paylasLink(); try { await navigator.clipboard.writeText(t); toast("Bağlantı kopyalandı."); } catch (e) { dlgAc('<header><h3>Bağlantı</h3></header><div class="gv"><textarea readonly style="min-height:110px" onclick="this.select()">' + esc(t) + '</textarea><p class="hint">Metni basılı tutup kopyalayın.</p></div><footer><button class="btn" data-x="1">Kapat</button></footer>'); } },
+  dosyaIndir: async () => { let h = "";
+    try { const r = await fetch(PAYLAS_ADRES, { cache: "no-store" }); if (r.ok) h = await r.text(); } catch (e) { }
+    if (!h) { toast("Dosya alınamadı; internet bağlantısını kontrol edin."); return; }
+    const bg = bagOku(); if (bg) h = h.replace("/*__BAG__*/null", JSON.stringify(b64e(bg)));
+    const ad = "Telefon_Dolabi.html";
+    let dl = null; try { if (window.claude && window.claude.use) dl = await window.claude.use("downloads"); } catch (e) { }
+    if (dl) { try { await dl.save({ filename: ad, data: h }); return; } catch (e) { } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([h], { type: "text/html" })); a.download = ad; document.body.appendChild(a); a.click(); a.remove(); toast(ad + " indirildi."); },
+  yazdirKayit: b => { const k = S().kontrol.find(x => x.id === b.dataset.id); if (k) cikti("Telefon_Dolabi_Tutanak", kontrolCikti(k)); },
+  kayitSil: async b => { if (!await onay("Bu kontrol kaydı silinsin mi?", "Sil")) return; S().kontrol = S().kontrol.filter(x => x.id !== b.dataset.id); KD.yaz(); dlgKapat(); ciz(); },
+  yazdirGecmis: () => { const K = S().kontrol.filter(k => { const g = iso(new Date(k.t)); return g >= U.gecBas && g <= U.gecBit && (!U.gid || k.dolap === U.gid); }).sort((a, b) => a.t - b.t), ogr = {};
+    K.forEach(k => k.sonuc.filter(s => s.durum === "BIRAKMADI").forEach(s => { const o = ogr[s.no] || (ogr[s.no] = { s, n: 0, g: [] }); o.n++; o.g.push(trZ(k.t).slice(0, 5)); }));
+    const OL = Object.values(ogr).sort((a, b) => b.n - a.n);
+    cikti("Telefon_Birakmayanlar", ust("TELEFONUNU BIRAKMAYAN ÖĞRENCİLER", trT(U.gecBas) + " – " + trT(U.gecBit) + " · " + K.length + " kontrol") + '<table><thead><tr><th class="n">S.No</th><th class="n">No</th><th>Adı soyadı</th><th>Oda</th><th class="n">Sınıf</th><th class="n">Kez</th><th>Tarihler</th></tr></thead><tbody>' + (OL.map((o, i) => '<tr><td class="n">' + (i + 1) + '</td><td class="n">' + esc(o.s.no) + "</td><td>" + esc(o.s.ad) + "</td><td>" + esc(o.s.oda) + '</td><td class="n">' + esc(o.s.sinif) + '</td><td class="n"><b>' + o.n + "</b></td><td>" + esc(o.g.join(", ")) + "</td></tr>").join("") || '<tr><td colspan="7">Kayıt yok</td></tr>') + "</tbody></table>" + imza(S().ayar.eden)); },
+  yazdirIzin: () => { const g = bugun(), L = S().izin.filter(z => !z.bit || z.bit >= g); cikti("Telefon_Izinleri", ust("TELEFON İZNİ VERİLEN ÖĞRENCİLER", trT(g)) + '<table><thead><tr><th class="n">No</th><th>Adı soyadı</th><th>Tarih</th><th>Sebep</th></tr></thead><tbody>' + (L.map(z => '<tr><td class="n">' + esc(z.no) + "</td><td>" + esc(z.ad) + "</td><td>" + izinTarih(z) + "</td><td>" + esc(z.sebep || "") + "</td></tr>").join("") || '<tr><td colspan="4">İzin yok</td></tr>') + "</tbody></table>" + imza(S().ayar.eden)); },
+  yazdirListe: () => { const d = dol(); cikti(d.ad.replace(/\W+/g, "_"), ust(trU(d.ad) + " LİSTESİ") + '<table><thead><tr><th>Dolap</th><th class="n">Göz</th><th class="n">Öğrenci No</th><th>Adı soyadı</th><th>Fotoğraf</th><th>Oda No</th><th class="n">Sınıf</th></tr></thead><tbody>' + d.ogr.filter(o => !o.pasif).sort((a, b) => a.sira - b.sira).map(o => "<tr><td>" + esc(d.ad) + '</td><td class="n">' + o.sira + '</td><td class="n">' + esc(o.no) + "</td><td>" + esc(o.ad) + '</td><td class="f">' + (EXT.foto[o.no] ? '<img src="' + EXT.foto[o.no] + '">' : "") + "</td><td>" + esc(o.oda) + '</td><td class="n">' + esc(o.sinif) + "</td></tr>").join("") + "</tbody></table>"); },
+  ogrEkle: () => { const d = dol(), m = d.ogr.reduce((a, o) => Math.max(a, o.sira), 0); d.ogr.push({ sira: m + 1, no: "", ad: "", oda: "", sinif: "", pasif: false }); if (m + 1 > d.sat * d.sut) d.sat = Math.ceil((m + 1) / d.sut); KD.yaz(); ciz(); },
+  ogrSil: async b => { const d = dol(), o = d.ogr[+b.dataset.i]; if (!o || !await onay((o.ad || "Bu satır") + " dolap listesinden silinsin mi?", "Sil")) return; d.ogr.splice(+b.dataset.i, 1); KD.yaz(); ciz(); },
+  dolapEkle: () => { const n = S().dolaplar.length + 1, id = "D" + kimlik(); S().dolaplar.push({ id, ad: "Yeni dolap " + n, cins: "E", sut: 4, sat: 6, kose: null, ogr: [] }); U.dolapId = id; KD.yaz(); ciz(); },
+  dolapSil: async () => { const d = dol(); if (S().dolaplar.length < 2) { toast("En az bir dolap kalmalı."); return; } if (!await onay(d.ad + " ve listesi silinsin mi? Geçmiş kontroller kalır.", "Sil")) return; S().dolaplar = S().dolaplar.filter(x => x !== d); U.dolapId = S().dolaplar[0].id; KD.yaz(); ciz(); },
+  pansGuncelle: async () => { await fotoCek(); if (!EXT.pans) { toast("Pansiyon öğrencileri bölümünde liste bulunamadı."); return; } const m = {}; EXT.pans.forEach(o => m[String(o.no)] = o); let n = 0, yok = [];
+    S().dolaplar.forEach(d => d.ogr.forEach(o => { if (!o.no || o.pasif) return; const p = m[String(o.no)]; if (!p) { yok.push(o.ad); return; } const ad = trU(String(p.ad || "").replace(/\s+/g, " ").trim()), oda = p.oda ? String(p.oda).replace(/^([EK])-?/i, (a, b) => b.toUpperCase() + "-") : o.oda;
+      if (ad && (ad !== o.ad || oda !== o.oda || String(p.sinif || o.sinif) !== String(o.sinif))) { o.ad = ad; o.oda = oda; if (p.sinif) o.sinif = String(p.sinif).replace(/\D.*$/, "") || o.sinif; n++; } }));
+    KD.yaz(); ciz(); toast(n + " öğrenci güncellendi" + (yok.length ? "; pansiyon listesinde bulunmayan: " + yok.length : "") + "."); }
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) { const f = A[b.dataset.a]; if (f) { e.preventDefault(); f(b); } return; }
+  const t = e.target.closest("tr[data-k]"); if (t) kayitGor(t.dataset.k); });
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (b) { U.tab = b.dataset.t; ciz(); } });
+$("#foto").addEventListener("change", e => { fotoYukle(e.target.files[0]); e.target.value = ""; });
+$("#fotoGaleri").addEventListener("change", e => { fotoYukle(e.target.files[0]); e.target.value = ""; });
+document.addEventListener("input", e => { const t = e.target;
+  if (t.id === "izinAra") { U.izinAra = t.value; const p = t.selectionStart; ciz(); const i = $("#izinAra"); i.focus(); try { i.setSelectionRange(p, p); } catch (x) { } }
+  else if (t.id === "eden") { S().ayar.eden = t.value; } });
+document.addEventListener("change", e => { const t = e.target, d = dol();
+  if (t.id === "gBas") { U.gecBas = t.value; ciz(); } else if (t.id === "gBit") { U.gecBit = t.value; ciz(); } else if (t.id === "gDol") { U.gid = t.value; ciz(); }
+  else if (t.id === "eden") KD.yaz();
+  else if (t.dataset.dl) { const k = t.dataset.dl; d[k] = k === "sat" || k === "sut" ? Math.max(1, Math.min(k === "sat" ? 12 : 8, +t.value || 1)) : t.value; if (k === "sat" || k === "sut") d.kose = d.kose; KD.yaz(); ciz(); }
+  else if (t.dataset.o != null) { const o = d.ogr[+t.dataset.o]; if (!o) return; const k = t.dataset.k;
+    o[k] = k === "pasif" ? t.checked : k === "sira" ? Math.max(1, +t.value || 1) : k === "ad" ? trU(t.value.trim()) : t.value.trim();
+    if (k === "sira" && o.sira > d.sat * d.sut) d.sat = Math.ceil(o.sira / d.sut);
+    const cak = k === "sira" && d.ogr.some(x => x !== o && x.sira === o.sira && !x.pasif); KD.yaz(); ciz(); if (cak) toast("Uyarı: " + o.sira + ". gözde iki öğrenci var."); } });
+window.addEventListener("resize", () => { if (U.tab === "kontrol" && U.img) ciz_cv(); });
+
+window.__yedek = {
+  export: () => ({ app: "scu-dolap", v: 1, at: new Date().toISOString(), durum: JSON.parse(JSON.stringify(KD.S)) }),
+  import: async j => { if (!j || j.app !== "scu-dolap" || !j.durum) throw new Error("Bu dosya bir telefon dolabı yedeği değil"); KD.S = Object.assign({ v: 1, dolaplar: hazirDolaplar(), izin: [], kontrol: [], ayar: { hassas: 1, eden: "" } }, JSON.parse(JSON.stringify(j.durum))); KD.yaz(); ciz(); },
+  ozet: () => { const t = bugun(), K = S().kontrol.filter(k => iso(new Date(k.t)) === t), son = {}; K.forEach(k => { if (!son[k.dolap] || son[k.dolap].t < k.t) son[k.dolap] = k; });
+    return { dolap: S().dolaplar.length, bugunKontrol: Object.keys(son).length, birakmadi: Object.values(son).reduce((a, k) => a + k.sonuc.filter(s => s.durum === "BIRAKMADI").length, 0) }; }
+};
+window.__yeniden = async () => { await Promise.all([izinCek(), Object.keys(EXT.foto).length ? null : fotoCek()]); if (U.tab !== "kontrol" || !U.img) ciz(); else sonucCiz(); };
+window.__dolapTest = { KD, U, A, tara, sonuclar, fotoYukle, taraBas, homog, hp, EXT, disarida };
+(async () => { await KD.oku(); try { const K = KURUM(); if (K.okul) $("#okulAd").textContent = K.okul; } catch (e) { } ciz(); window.__hazirOk && window.__hazirOk();
+  await Promise.all([izinCek(), fotoCek()]); ciz(); })();
+</script>
+</body>
+</html>
