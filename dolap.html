@@ -786,6 +786,15 @@ async function yCagir(islem, ek) {
   let d; try { d = await jsonp(cb => y.url + (y.url.includes("?") ? "&" : "?") + qs + "&callback=" + cb + "&_=" + Date.now()); } catch (e) { throw new Error(HATA[e.message] || "Sunucuya bağlanılamadı. Adresin /exec ile bittiğini ve erişimin “Herkes” olduğunu kontrol edin."); }
   if (!d || !d.ok) throw new Error((d && d.hata) || "Sunucu yanıt vermedi."); return d;
 }
+/* sistemdeki belletmen (Pansiyon nöbet) ve personel (Personel) listelerinden telefonlu kişiler */
+async function adayCek() {
+  const P = UST(); let d = null; try { d = P && P.__dolapAdaylar ? await P.__dolapAdaylar() : null; } catch (e) { d = null; }
+  const L = [], gor = {};
+  const ekle = (x, kaynak) => { const ad = trU(String(x.ad || "").replace(/\s+/g, " ").trim()), t = telWa(x.tel); if (!ad) return; const k = t.length >= 11 ? t : "ad:" + nrm(ad);
+    if (gor[k]) { if (!gor[k].kaynak.includes(kaynak)) gor[k].kaynak.push(kaynak); return; } const o = { ad, tel: String(x.tel || "").trim(), gorev: x.gorev || "", kaynak: [kaynak] }; gor[k] = o; L.push(o); };
+  if (d) { (d.bel || []).forEach(x => ekle(x, "Belletmen")); (d.per || []).forEach(x => ekle(x, "Personel")); }
+  U.aday = L; if (U.tab === "personel") ciz();
+}
 async function yListeYukle(sessiz) { try { const d = await yCagir("liste"); U.yListe = d.liste || []; U.yHata = ""; } catch (e) { U.yHata = e.message; if (!sessiz) toast(e.message); } if (U.tab === "personel") ciz(); }
 async function yayinla() {
   const y = yon(), paket = { okul: KURUM().okul || "", at: Date.now(), dolaplar: S().dolaplar.map(d => ({ id: d.id, ad: d.ad, cins: d.cins, sat: d.sat, sut: d.sut, ogr: d.ogr })) };
@@ -857,6 +866,18 @@ function kodYaz() {
     "function doPost(e) { return calis(e, e && e.postData ? e.postData.contents : null); }"
   ].join("\n");
 }
+function adayHtml(L) {
+  if (!U.aday) return '<h3>Sistemdeki kişiler</h3><p class="mut">Belletmen ve personel listeleri alınıyor…</p>';
+  const var_ = new Set(L.map(p => telWa(p.tel))), q = nrm(U.adayAra || "");
+  const satir = a => { const t = telWa(a.tel), ekli = t.length >= 11 && var_.has(t);
+    return '<div class="kisi y"><span class="ft">' + esc(a.ad.split(" ").map(x => x[0]).slice(0, 2).join("")) + '</span><div class="bil"><b>' + esc(a.ad) + "</b><small>" + (a.tel ? esc(a.tel) : '<span class="hata">telefon yok</span>') + " · " + esc(a.kaynak.join(", ")) + (a.gorev ? " · " + esc(a.gorev) : "") + '</small></div><div class="eyl">' +
+      (ekli ? '<span class="etk d-BIRAKTI">Yetkili</span>' : t.length >= 11 ? '<button class="btn sm pri" data-a="adayEkle" data-ad="' + esc(a.ad) + '" data-tel="' + esc(a.tel) + '">Yetki ver</button>' : "") + "</div></div>"; };
+  const bel = U.aday.filter(a => a.kaynak.includes("Belletmen")), per = U.aday.filter(a => !a.kaynak.includes("Belletmen") && (!q || nrm(a.ad + " " + a.gorev).includes(q)));
+  const belEklenecek = bel.filter(a => telWa(a.tel).length >= 11 && !var_.has(telWa(a.tel))).length;
+  return '<h3>Pansiyon belletmenleri (' + bel.length + ')</h3>' + (belEklenecek ? '<button class="btn" data-a="adayBelTumu" style="margin-bottom:6px">Telefonu olan ' + belEklenecek + ' belletmene yetki ver</button>' : "") +
+    (bel.length ? bel.map(satir).join("") : '<p class="mut">Pansiyon nöbet bölümünde belletmen bulunamadı.</p>') +
+    '<details class="lst"' + (q ? " open" : "") + '><summary>Diğer personel (' + U.aday.filter(a => !a.kaynak.includes("Belletmen")).length + ')</summary><input type="search" id="adayAra" placeholder="Ad ya da görev ara" value="' + esc(U.adayAra || "") + '" style="width:100%;margin:6px 0">' + (per.length ? per.map(satir).join("") : '<p class="mut">Kayıt yok.</p>') + "</details>";
+}
 function yAyarAl() { const y = yon(), v = id => $(id) ? $(id).value.trim() : null; if (v("#yTablo") != null) y.tablo = v("#yTablo"); if (v("#ySayfa")) y.sayfa = v("#ySayfa"); if (v("#yUrl") != null) y.url = v("#yUrl"); KD.yaz(); }
 function personelHtml() {
   const y = yon(), kur = !!(y.url && y.anahtar), L = U.yListe || [];
@@ -869,7 +890,7 @@ function personelHtml() {
       (L.length ? L.map(p => '<div class="kisi y"><span class="ft">' + esc(String(p.ad || "?").split(" ").map(x => x[0]).slice(0, 2).join("")) + '</span><div class="bil"><b>' + esc(p.ad) + ' <span class="etk ' + (p.aktif ? "d-BIRAKTI" : "d-BIRAKMADI") + '">' + (p.aktif ? "Açık" : "Kapalı") + "</span></b><small>" + esc(p.tel) + " · " + (p.son ? "son giriş " + trZ(p.son) : "henüz girmedi") + '</small></div><div class="eyl">' +
         (p.aktif ? '<a class="btn sm pri" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + telWa(p.tel) + "?text=" + encodeURIComponent(waMetin(p)) + '">WhatsApp</a><button class="btn sm" data-a="yLink" data-k="' + esc(p.kod) + '">Bağlantı</button>' : "") +
         '<button class="btn sm" data-a="yDurum" data-k="' + esc(p.kod) + '" data-v="' + (p.aktif ? "0" : "1") + '">' + (p.aktif ? "Kapat" : "Aç") + '</button><button class="btn sm dng" data-a="ySil" data-k="' + esc(p.kod) + '" data-ad="' + esc(p.ad) + '">Sil</button></div></div>').join("") : '<p class="mut">' + (U.yListe ? "Henüz yetkili personel yok." : "Liste alınıyor…") + "</p>") +
-      '<h3>Personel ekle</h3><div class="row"><label class="f" style="flex:1;min-width:160px">Adı soyadı<input type="text" id="yAd"></label><label class="f" style="flex:1;min-width:140px">Telefon<input type="tel" id="yTel" placeholder="05xx xxx xx xx"></label></div><div class="row" style="margin-top:8px"><button class="btn pri" data-a="yEkle">Ekle</button></div></div>' +
+      adayHtml(L) + '<h3>Elle ekle</h3><div class="row"><label class="f" style="flex:1;min-width:160px">Adı soyadı<input type="text" id="yAd"></label><label class="f" style="flex:1;min-width:140px">Telefon<input type="tel" id="yTel" placeholder="05xx xxx xx xx"></label></div><div class="row" style="margin-top:8px"><button class="btn pri" data-a="yEkle">Ekle</button></div></div>' +
       '<div class="panel"><h2>Dolap listelerini personele gönder</h2><p style="margin:0 0 8px">' + (S().ayar.yayin ? "Son gönderim: <b>" + trZ(S().ayar.yayin) + "</b>." : "Listeler henüz gönderilmedi.") + (degisti ? ' <span class="hata">Listelerde gönderilmemiş değişiklik var.</span>' : "") + '</p><button class="btn pri" data-a="yYayinla">Listeleri gönder</button><p class="hint">Personel uygulaması her açılışta en son gönderilen listeyi alır. Öğrenci fotoğrafları gönderilmez.</p></div>';
   }
   h += '<div class="panel"><details' + (kur ? "" : " open") + '><summary style="cursor:pointer;font-weight:700;font-size:18px">Kurulum (bir kez, bilgisayardan)</summary>' +
@@ -978,7 +999,12 @@ const A = {
   listeYukle: () => $("#listeDosya").click(),
   listeKaydet: () => { const j = JSON.stringify({ app: "scu-dolap-liste", v: 1, at: new Date().toISOString(), dolaplar: S().dolaplar.map(d => Object.assign({}, d, { kose: null })) }, null, 1);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([j], { type: "application/json" })); a.download = "dolap_listeleri.json"; document.body.appendChild(a); a.click(); a.remove(); },
-  yYenile: () => yListeYukle(),
+  yYenile: () => { yListeYukle(); adayCek(); },
+  adayEkle: async b => { b.disabled = true; try { const d = await yCagir("ekle", { ad: b.dataset.ad, tel: b.dataset.tel, yeni: rasgele(12) }); U.yListe = d.liste; toast(b.dataset.ad + " yetkili yapıldı. WhatsApp düğmesiyle bağlantısını gönderin."); } catch (e) { toast(e.message); } ciz(); },
+  adayBelTumu: async b => { const var_ = new Set((U.yListe || []).map(p => telWa(p.tel))); const L = (U.aday || []).filter(a => a.kaynak.includes("Belletmen") && telWa(a.tel).length >= 11 && !var_.has(telWa(a.tel)));
+    if (!L.length || !await onay(L.length + " belletmene yetki verilsin mi? Sonra her birine WhatsApp düğmesiyle bağlantısını gönderirsiniz.", "Yetki ver")) return;
+    b.disabled = true; let n = 0; for (const a of L) { b.textContent = "Ekleniyor… " + (n + 1) + "/" + L.length; try { const d = await yCagir("ekle", { ad: a.ad, tel: a.tel, yeni: rasgele(12) }); U.yListe = d.liste; n++; } catch (e) { toast(e.message); break; } }
+    toast(n + " belletmen yetkili yapıldı."); ciz(); },
   yKodKopya: async () => { yAyarAl(); if (!yon().anahtar) { yon().anahtar = rasgele(24); KD.yaz(); } const t = kodYaz(); try { await navigator.clipboard.writeText(t); toast("Kod kopyalandı. Apps Script’e yapıştırın."); } catch (e) { dlgAc('<header><h3>Apps Script kodu</h3><button class="btn sm" data-x="1">Kapat</button></header><div class="gv"><textarea readonly style="min-height:320px;font:12px/1.4 monospace" onclick="this.select()">' + esc(t) + "</textarea></div>", true); } ciz(); },
   yKur: async b => { yAyarAl(); if (!yon().anahtar) { toast("Önce Kodu kopyala’ya basın."); return; } b.disabled = true; b.textContent = "Deneniyor…";
     try { const d = await yCagir("dene"); toast("Bağlandı · izin tablosunda " + d.izin + " kayıt var."); await yListeYukle(true); } catch (e) { toast(e.message); } ciz(); },
@@ -1008,7 +1034,7 @@ const A = {
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) { const f = A[b.dataset.a]; if (f) { e.preventDefault(); f(b); } return; }
   const t = e.target.closest("tr[data-k]"); if (t) kayitGor(t.dataset.k); });
-$("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (b) { U.tab = b.dataset.t; ciz(); if (U.tab === "personel" && yon().url && yon().anahtar) yListeYukle(true); } });
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (b) { U.tab = b.dataset.t; ciz(); if (U.tab === "personel") { if (yon().url && yon().anahtar) yListeYukle(true); adayCek(); } } });
 $("#foto").addEventListener("change", e => { fotoYukle(e.target.files[0]); e.target.value = ""; });
 $("#fotoGaleri").addEventListener("change", e => { fotoYukle(e.target.files[0]); e.target.value = ""; });
 $("#listeDosya").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1020,7 +1046,8 @@ $("#listeDosya").addEventListener("change", async e => { const f = e.target.file
   U.dolapId = S().dolaplar[0].id; S().ayar.degisti = Date.now(); KD.yaz(); ciz(); toast(L.length + " dolap yüklendi."); });
 document.addEventListener("input", e => { const t = e.target;
   if (t.id === "izinAra") { U.izinAra = t.value; const p = t.selectionStart; ciz(); const i = $("#izinAra"); i.focus(); try { i.setSelectionRange(p, p); } catch (x) { } }
-  else if (t.id === "eden") { S().ayar.eden = t.value; } });
+  else if (t.id === "eden") { S().ayar.eden = t.value; }
+  else if (t.id === "adayAra") { U.adayAra = t.value; const p = t.selectionStart; ciz(); const i = $("#adayAra"); if (i) { i.focus(); try { i.setSelectionRange(p, p); } catch (x) { } } } });
 document.addEventListener("change", e => { const t = e.target, d = dol();
   if (t.id === "gBas") { U.gecBas = t.value; ciz(); } else if (t.id === "gBit") { U.gecBit = t.value; ciz(); } else if (t.id === "gDol") { U.gid = t.value; ciz(); }
   else if (t.id === "eden") KD.yaz();
