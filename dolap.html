@@ -669,15 +669,28 @@ function cvBagla() {
     bas = null; };
   cv.addEventListener("pointerup", bit); cv.addEventListener("pointercancel", () => { U.drag = -1; bas = null; });
 }
+/* fotoğrafı aç: iPhone'da büyük/HEIC fotoğraflar için sırayla üç yol denenir */
+async function resimAc(f) {
+  const hata = [];
+  if (window.createImageBitmap) { try { const bm = await createImageBitmap(f, { imageOrientation: "from-image" }); if (bm && bm.width) return bm; } catch (e) { hata.push("bitmap"); } }
+  const imgYukle = src => new Promise((res, rej) => { const i = new Image(); i.decoding = "async"; i.onload = () => res(i); i.onerror = () => rej(new Error("img")); i.src = src; });
+  try { const u = URL.createObjectURL(f); try { const i = await imgYukle(u); return i; } finally { setTimeout(() => URL.revokeObjectURL(u), 30000); } } catch (e) { hata.push("url"); }
+  try { const d = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); }); return await imgYukle(d); } catch (e) { hata.push("okuma"); }
+  throw new Error(hata.join("/"));
+}
 async function fotoYukle(f) {
   if (!f) return;
-  let im; try { im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); }); }
-  catch (e) { toast("Fotoğraf açılamadı."); return; }
-  const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k);
-  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
-  U.img = c; U.W = W; U.H = H; U.px = g.getImageData(0, 0, W, H).data; U.skor = null; U.ov = {}; U.elle = false;
-  const d = dol(); U.kose = d.kose ? d.kose.map(p => [p[0] * W, p[1] * H]) : [[W * 0.18, H * 0.06], [W * 0.82, H * 0.06], [W * 0.8, H * 0.9], [W * 0.2, H * 0.9]];
-  ciz();
+  const bilgi = (f.type || "tür yok") + ", " + (f.size / 1048576).toFixed(1).replace(".", ",") + " MB";
+  let im; try { im = await resimAc(f); } catch (e) { toast("Fotoğraf açılamadı (" + bilgi + "). Kamerayı Ayarlar → Kamera → Biçimler → En Uyumlu yapıp tekrar deneyin."); return; }
+  try {
+    const w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height;
+    const k = Math.min(1, 1600 / Math.max(w0, h0)), W = Math.max(1, Math.round(w0 * k)), H = Math.max(1, Math.round(h0 * k));
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
+    try { im.close && im.close(); } catch (e) { }
+    U.img = c; U.W = W; U.H = H; U.px = g.getImageData(0, 0, W, H).data; U.skor = null; U.ov = {}; U.elle = false;
+    const d = dol(); U.kose = d.kose ? d.kose.map(p => [p[0] * W, p[1] * H]) : [[W * 0.18, H * 0.06], [W * 0.82, H * 0.06], [W * 0.8, H * 0.9], [W * 0.2, H * 0.9]];
+    ciz();
+  } catch (e) { toast("Fotoğraf işlenemedi (" + bilgi + "): " + (e && e.message || e)); }
 }
 function taraBas() {
   if (!U.img) return; const d = dol(); d.kose = U.kose.map(p => [+(p[0] / U.W).toFixed(4), +(p[1] / U.H).toFixed(4)]); KD.yaz();
