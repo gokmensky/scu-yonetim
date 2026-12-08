@@ -1,5 +1,5 @@
 /* Çevrimdışı çalışma: program dosyaları bu cihazda saklanır; internet varken yeni sürüm kendiliğinden alınır. */
-const SURUM = "scu-a5da2d726d", TEMEL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
+const SURUM = "scu-1574f8742d", TEMEL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(SURUM).then(c => c.addAll(TEMEL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(L => Promise.all(L.filter(k => k !== SURUM && k !== "scu-cdn").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
