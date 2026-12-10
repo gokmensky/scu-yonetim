@@ -1029,6 +1029,22 @@ async function pansUygula() {
   toast(pl.yeni.length + " öğrenci eklendi" + (pl.cikan.length && U.pansSil ? ", " + pl.cikan.length + " çıkarıldı" : "") + (pl.guncel.length ? ", " + pl.guncel.length + " güncellendi" : "") + ".");
   if (gonder) { const ok = await yayinla(); toast(ok ? "Dolap listeleri" + (Object.keys(EXT.foto || {}).length ? " ve fotoğraflar" : "") + " personelin telefonuna gönderildi." : "Telefon uygulamasına gönderilemedi; kurulumu ve interneti kontrol edin."); ciz(); }
 }
+/* Dolaplardaki kâğıt listelerin (fotoğraflardan alınmış) göz yerleri: programın kurulu kopyasında bir kez uygulanır.
+   Göz yerleri listeden, odalar/ad/sınıf sistemdeki Pansiyon öğrencilerinden gelir; sonuç Drive ile telefonlara, istenirse personel uygulamasına gider. */
+async function fotoListeUygula() {
+  const P = UST(); let L = null; try { L = P && P.__DOLAP_FOTO; } catch (e) { }
+  if (!L || !Array.isArray(L.dolaplar) || S().ayar.fotoListe === L.at) return false;
+  const eski = {}; S().dolaplar.forEach(x => eski[x.id] = x.kose);
+  S().dolaplar = L.dolaplar.map(x => Object.assign({}, x, { kose: eski[x.id] || null, ogr: x.ogr.map(o => Object.assign({}, o)) }));
+  S().ayar.fotoListe = L.at; if (!S().dolaplar.some(x => x.id === U.dolapId)) U.dolapId = S().dolaplar[0].id;
+  await fotoCek(); let m = "Dolap listeleri, dolaplardaki listelerin göz yerlerine göre kuruldu";
+  if (EXT.pans && EXT.pans.length) { const pl = pansPlan("koru"); pl.K.forEach(k => { k.d.ogr = k.ogr.sort((a, b) => a.sira - b.sira); k.d.sat = k.sat; });
+    m += "; odalar sistemden alındı (" + pl.guncel.length + " öğrencinin bilgisi güncellendi" + (pl.yeni.length ? ", " + pl.yeni.length + " yeni öğrenci boş gözlere eklendi" : "") + (pl.cikan.length ? ", " + pl.cikan.length + " öğrenci pansiyon listesinde bulunamadı" : "") + ")"; }
+  S().ayar.degisti = Date.now(); KD.yaz(); ciz(); toast(m + ".");
+  const y = yon(); if (y.url && y.anahtar) { const ok = await yayinla(); toast(ok ? "Güncel dolap listeleri personelin telefonuna gönderildi." : "Personel uygulamasına gönderilemedi; Dolaplar sekmesinden yeniden deneyin."); ciz(); }
+  return true;
+}
+window.__fotoListeUygula = fotoListeUygula;
 /* telefona giden küçük fotoğraflar (göz kontrolünde öğrenciyi tanımak için) */
 async function kucukFoto(src) { try { const im = new Image(); im.src = src; await im.decode(); const k = 72, r = Math.min(1, k / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.72); } catch (e) { return null; } }
 
@@ -1127,7 +1143,7 @@ window.__yedek = {
 window.__yeniden = async () => { await Promise.all([izinCek(), Object.keys(EXT.foto).length ? null : fotoCek()]); if (U.tab !== "kontrol" || !U.img) ciz(); else sonucCiz(); };
 window.__dolapTest = { kodYaz: () => kodYaz(), KD, U, A, tara, sonuclar, fotoYukle, taraBas, homog, hp, EXT, disarida };
 (async () => { await KD.oku(); try { const K = KURUM(); if (K.okul) $("#okulAd").textContent = K.okul; } catch (e) { } ciz(); window.__hazirOk && window.__hazirOk();
-  await Promise.all([izinCek(), fotoCek()]); ciz(); })();
+  await Promise.all([izinCek(), fotoCek()]); ciz(); try { await fotoListeUygula(); } catch (e) { console.warn("dolap listesi", e); } })();
 </script>
 </body>
 </html>
