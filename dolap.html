@@ -987,7 +987,10 @@ const odaSira = (a, b) => String(a.oda || "~").localeCompare(String(b.oda || "~"
 const pOgr = p => ({ no: String(p.no), ad: trU(String(p.ad || "").replace(/\s+/g, " ").trim()), oda: odaYaz(p.oda), sinif: p.sinif ? String(p.sinif).replace(/\D.*$/, "") : "", pasif: false });
 function pansPlan(mod) {
   const P = (EXT.pans || []).filter(p => p.no && p.ad), pm = {}, am = {}; P.forEach(p => { pm[String(p.no)] = p; const k = nrm(p.ad); am[k] = am[k] === undefined ? p : null; });
-  const bul = o => pm[String(o.no)] || (o.ad && am[nrm(o.ad)]) || null; /* numara yanlış yazılmışsa adından bulur */
+  /* eşleşme: numara tutsa bile ad da benzemeli (pansiyondaki numara başka öğrenciye ait olabilir); numara tutmazsa yalnız adından */
+  const kel = a => nrm(a).split(/\s+/).filter(x => x.length > 1), benzer = (a, b) => { const A = kel(a), B = kel(b); if (!A.length || !B.length) return false; const n = A.filter(x => B.includes(x)).length; return n >= 2 || (n >= 1 && Math.min(A.length, B.length) === 1) || nrm(a) === nrm(b); };
+  const bul = o => { const p = pm[String(o.no)]; if (p && (!o.ad || benzer(p.ad, o.ad))) return p; if (!o.ad) return null; const q = am[nrm(o.ad)]; if (q) return q;
+    const L = P.filter(x => benzer(x.ad, o.ad)); return L.length === 1 ? L[0] : null; };
   const D = S().dolaplar, plan = { guncel: [], yeni: [], cikan: [], tasma: [], yer: [], noDuz: [] };
   /* her öğrencinin dolaptaki yeri (kopya üzerinde çalış) */
   const K = D.map(d => ({ d, ogr: d.ogr.map(o => Object.assign({}, o)), sat: d.sat }));
