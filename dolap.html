@@ -998,7 +998,9 @@ const pOgr = p => ({ no: String(p.no), ad: trU(String(p.ad || "").replace(/\s+/g
 function pansPlan(mod) {
   const P = (EXT.pans || []).filter(p => p.no && p.ad), pm = {}, am = {}; P.forEach(p => { pm[String(p.no)] = p; const k = nrm(p.ad); am[k] = am[k] === undefined ? p : null; });
   /* eşleşme: numara tutsa bile ad da benzemeli (pansiyondaki numara başka öğrenciye ait olabilir); numara tutmazsa yalnız adından */
-  const kel = a => nrm(a).split(/\s+/).filter(x => x.length > 1), benzer = (a, b) => { const A = kel(a), B = kel(b); if (!A.length || !B.length) return false; const n = A.filter(x => B.includes(x)).length; return n >= 2 || (n >= 1 && Math.min(A.length, B.length) === 1) || nrm(a) === nrm(b); };
+  const sade = x => nrm(x).replace(/[ıi]/g, "i").replace(/[^a-z0-9çğöşü ]/g, "");
+  const yakin = (x, y) => { if (x === y) return true; if (Math.abs(x.length - y.length) > 1 || Math.min(x.length, y.length) < 4) return false; let i = 0, j = 0, f = 0; while (i < x.length && j < y.length) { if (x[i] === y[j]) { i++; j++; continue; } if (++f > 1) return false; if (x.length > y.length) i++; else if (y.length > x.length) j++; else { i++; j++; } } return f + (x.length - i) + (y.length - j) <= 1; };
+  const kel = a => sade(a).split(/\s+/).filter(x => x.length > 1), benzer = (a, b) => { const A = kel(a), B = kel(b); if (!A.length || !B.length) return false; const n = A.filter(x => B.some(y => yakin(x, y))).length; return n >= 2 || (n >= 1 && Math.min(A.length, B.length) === 1); };
   const bul = o => { const p = pm[String(o.no)]; if (p && (!o.ad || benzer(p.ad, o.ad))) return p; if (!o.ad) return null; const q = am[nrm(o.ad)]; if (q) return q;
     const L = P.filter(x => benzer(x.ad, o.ad)); return L.length === 1 ? L[0] : null; };
   const D = S().dolaplar, plan = { guncel: [], yeni: [], cikan: [], tasma: [], yer: [], noDuz: [], odaDeg: [] };
@@ -1011,7 +1013,8 @@ function pansPlan(mod) {
       if (o.oda && y.oda && nrm(o.oda) !== nrm(y.oda)) plan.odaDeg.push({ dolap: k.d.ad, sira: o.sira, no: y.no, ad: y.ad, eski: o.oda, yeni: y.oda });
       if (y.no !== String(o.no) || y.ad !== o.ad || y.oda !== o.oda || (y.sinif && y.sinif !== String(o.sinif))) { plan.guncel.push(y.ad); Object.assign(o, { no: y.no, ad: y.ad, oda: y.oda, sinif: y.sinif || o.sinif }); } return true; }); });
   const var_ = new Set(); K.forEach(k => k.ogr.forEach(o => { if (o.no) var_.add(String(o.no)); }));
-  P.filter(p => !var_.has(String(p.no))).sort((a, b) => String(a.c || "").localeCompare(String(b.c || "")) || odaSira(a, b)).forEach(p => {
+  const dolapsiz = P.filter(p => !var_.has(String(p.no))); plan.dolapsiz = dolapsiz.map(p => trU(p.ad) + (p.oda ? " (" + odaYaz(p.oda) + ")" : ""));
+  if (U.pansEkle || mod === "bastan") dolapsiz.sort((a, b) => String(a.c || "").localeCompare(String(b.c || "")) || odaSira(a, b)).forEach(p => {
     const y = pOgr(p), adaylar = K.filter(k => !p.c || k.d.cins === p.c);
     for (const k of adaylar) { const dolu = new Set(k.ogr.map(o => o.sira)); for (let i = 1; i <= k.sat * k.d.sut; i++) if (!dolu.has(i)) { k.ogr.push(Object.assign({ sira: i }, y)); plan.yeni.push(y.ad + " → " + k.d.ad + " " + i); plan.yer.push(k.d.id); return; } }
     const son = adaylar[adaylar.length - 1]; if (!son) { plan.tasma.push(y.ad); return; }
@@ -1029,12 +1032,13 @@ function pansDlg() {
   dlgAc('<div style="padding:18px 22px;max-height:85vh;overflow:auto"><h3 style="margin:0 0 6px">Pansiyon öğrencilerinden doldur</h3><p class="mut" style="margin:0 0 10px">Oda düzenindeki güncel listede <b>' + pl.toplam + "</b> öğrenci var" + (fs ? ", " + fs + " fotoğraflı" : "") + ". Kız öğrenciler kız dolaplarına, erkekler erkek dolaplarına, oda ve yatak sırasıyla yerleşir.</p>" +
     '<label class="cb" style="display:block;margin:4px 0"><input type="radio" name="pmod" value="koru"' + (U.pansMod === "koru" ? " checked" : "") + "> <b>Göz numaralarını koru</b> – öğrenciler mevcut gözlerinde kalır, odaları sistemden güncellenir, yeni gelenler boş gözlere eklenir (önerilen)</label>" +
     '<label class="cb" style="display:block;margin:4px 0 10px"><input type="radio" name="pmod" value="bastan"' + (U.pansMod === "bastan" ? " checked" : "") + "> <b>Baştan diz</b> – bütün öğrencileri oda sırasıyla gözlere yeniden yerleştir</label>" +
-    "<h4 style=\"margin:6px 0 2px\">Eklenecek</h4>" + li(pl.yeni) + (U.pansMod === "koru" ? "<h4 style=\"margin:6px 0 2px\">Pansiyon listesinde bulunamayan</h4>" + li(pl.cikan.map(o => o.ad + " (" + o.dolap + " " + o.sira + ")")) + (pl.cikan.length ? '<label class="cb" style="display:block;margin:2px 0 6px"><input type="checkbox" id="pSil"' + (U.pansSil ? " checked" : "") + "> Bunları dolap listesinden çıkar (işaretlemezseniz yerinde kalır)</label>" : "") + (pl.noDuz.length ? "<h4 style=\"margin:6px 0 2px\">Numarası düzeltilecek (adından bulundu)</h4>" + li(pl.noDuz) : "") + "<h4 style=\"margin:6px 0 2px\">Adı, odası ya da sınıfı güncellenecek</h4>" + li(pl.guncel) : "") +
+    (U.pansMod === "bastan" ? "<h4 style=\"margin:6px 0 2px\">Yerleşecek</h4>" + li(pl.yeni) : "<h4 style=\"margin:6px 0 2px\">Hiçbir dolapta olmayan pansiyon öğrencileri</h4>" + li(pl.dolapsiz) + (pl.dolapsiz.length ? '<label class="cb" style="display:block;margin:2px 0 6px"><input type="checkbox" id="pEkle"' + (U.pansEkle ? " checked" : "") + "> Bunları kendi cinsiyetindeki dolapların boş gözlerine ekle" + (U.pansEkle && pl.yeni.length ? ": " + esc(pl.yeni.slice(0, 6).join(", ")) + (pl.yeni.length > 6 ? " …" : "") : "") + "</label>" : "")) + (U.pansMod === "koru" ? "<h4 style=\"margin:6px 0 2px\">Pansiyon listesinde bulunamayan</h4>" + li(pl.cikan.map(o => o.ad + " (" + o.dolap + " " + o.sira + ")")) + (pl.cikan.length ? '<label class="cb" style="display:block;margin:2px 0 6px"><input type="checkbox" id="pSil"' + (U.pansSil ? " checked" : "") + "> Bunları dolap listesinden çıkar (işaretlemezseniz yerinde kalır)</label>" : "") + (pl.noDuz.length ? "<h4 style=\"margin:6px 0 2px\">Numarası düzeltilecek (adından bulundu)</h4>" + li(pl.noDuz) : "") + "<h4 style=\"margin:6px 0 2px\">Adı, odası ya da sınıfı güncellenecek</h4>" + li(pl.guncel) : "") +
     (pl.tasma.length ? '<p style="color:var(--err)">Cinsiyeti tanımlı dolap olmadığı için yerleşemeyen: ' + esc(pl.tasma.join(", ")) + "</p>" : "") +
     '<label class="cb" style="display:block;margin:12px 0 0"><input type="checkbox" id="pGonder"' + (gonder ? " checked" : " disabled") + "> Bittikten sonra personelin telefon uygulamasına da gönder" + (fs ? " (fotoğraflarla)" : "") + (gonder ? "" : " – önce Personel sekmesinden kurulum gerekli") + "</label>" +
     '<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-x>Vazgeç</button><button class="btn pri" data-a="pansUygula">Uygula</button></div></div>', true);
   $("#dlgBox").querySelectorAll('input[name="pmod"]').forEach(r => r.addEventListener("change", () => { U.pansMod = r.value; pansDlg(); }));
   const ps = $("#pSil"); if (ps) ps.addEventListener("change", () => { U.pansSil = ps.checked; pansDlg(); });
+  const pe = $("#pEkle"); if (pe) pe.addEventListener("change", () => { U.pansEkle = pe.checked; pansDlg(); });
 }
 async function pansUygula() {
   const pl = pansPlan(U.pansMod), gonder = $("#pGonder") && $("#pGonder").checked;
@@ -1052,8 +1056,8 @@ async function fotoListeUygula() {
   S().dolaplar = L.dolaplar.map(x => Object.assign({}, x, { kose: eski[x.id] || null, ogr: x.ogr.map(o => Object.assign({}, o)) }));
   S().ayar.fotoListe = L.at; if (!S().dolaplar.some(x => x.id === U.dolapId)) U.dolapId = S().dolaplar[0].id;
   await fotoCek(); let m = "Dolap listeleri, dolaplardaki listelerin göz yerlerine göre kuruldu";
-  if (EXT.pans && EXT.pans.length) { const pl = pansPlan("koru"); pl.K.forEach(k => { k.d.ogr = k.ogr.sort((a, b) => a.sira - b.sira); k.d.sat = k.sat; }); S().ayar.odaDeg = { t: Date.now(), L: pl.odaDeg };
-    m += "; odalar sistemden alındı (" + pl.guncel.length + " öğrencinin bilgisi güncellendi" + (pl.yeni.length ? ", " + pl.yeni.length + " yeni öğrenci boş gözlere eklendi" : "") + (pl.cikan.length ? ", " + pl.cikan.length + " öğrenci pansiyon listesinde bulunamadı" : "") + ")"; }
+  if (EXT.pans && EXT.pans.length) { const ek0 = U.pansEkle; U.pansEkle = false; const pl = pansPlan("koru"); U.pansEkle = ek0; pl.K.forEach(k => { k.d.ogr = k.ogr.sort((a, b) => a.sira - b.sira); k.d.sat = k.sat; }); S().ayar.odaDeg = { t: Date.now(), L: pl.odaDeg };
+    m += "; odalar sistemden alındı (" + pl.guncel.length + " öğrencinin bilgisi güncellendi" + (pl.dolapsiz.length ? "; " + pl.dolapsiz.length + " pansiyon öğrencisi kapak listelerinde yok, dolaplara eklenmedi" : "") + (pl.cikan.length ? ", " + pl.cikan.length + " öğrenci pansiyon listesinde bulunamadı" : "") + ")"; }
   S().ayar.degisti = Date.now(); KD.yaz(); ciz(); toast(m + ".");
   const y = yon(); if (y.url && y.anahtar) { const ok = await yayinla(); toast(ok ? "Güncel dolap listeleri personelin telefonuna gönderildi." : "Personel uygulamasına gönderilemedi; Dolaplar sekmesinden yeniden deneyin."); ciz(); }
   return true;
