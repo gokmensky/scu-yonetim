@@ -124,8 +124,8 @@
   function hepsiBasildi(ids) { const d = D(), t = new Date().toISOString().slice(0, 10); d.sayfalar.forEach((p, i) => { if (!ids || ids.includes(p.id)) d.basim[p.id] = { h: sayfaOzet(p, i), t }; }); }
 
   const SCSS = ".sy.ss{font-family:'Times New Roman',Times,serif;color:#000;box-sizing:border-box;width:182mm;height:268mm;position:relative;overflow:hidden;padding:9mm 0 11mm;font-size:var(--fs,11pt);line-height:1.28}" +
-    ".ss .gz{position:absolute;top:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#444}" +
-    ".ss .ga{position:absolute;bottom:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#444}.ss .ga b{position:absolute;right:0;letter-spacing:0;font-size:11pt;color:#000;bottom:2px}" +
+    ".ss .gz{position:absolute;top:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#C00000}" +
+    ".ss .ga{position:absolute;bottom:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#C00000}.ss .ga b{position:absolute;right:0;letter-spacing:0;font-size:11pt;color:#000;bottom:2px}" +
     ".ss .ic p{margin:0 0 .28em;text-align:justify}.ss .h1{text-align:center!important;font-weight:bold;margin:.3em 0 .45em!important}.ss .h2{font-weight:bold;margin:.45em 0 .25em!important}.ss .sg{text-align:right!important}.ss .li{padding-left:1.2em;text-indent:-.8em}" +
     ".ss table{width:100%;border-collapse:collapse;margin:.3em 0 .6em;font-size:.93em}.ss table.ct th,.ss table.ct td{border:1px solid #000;padding:2px 4px;vertical-align:middle}.ss table.ct th{font-weight:bold;text-align:center;background:#f2f2f2;font-size:1em}" +
     ".ss table.per td{height:9mm}.ss table.onay td{text-align:center;height:30mm}.ss table.kv{width:auto}.ss table.kv td{border:0;padding:1px 6px 1px 0;font-weight:bold}" +
@@ -191,6 +191,27 @@
     return '<section class="sy ss" style="height:auto;overflow:visible;--fs:10pt"><p class="h1">SİVİL SAVUNMA PLANI GÖREVLİ LİSTESİ (' + E(d.donem) + ")</p>" + h + "</section>";
   }
 
+  /* tek dosya HTML: çizimler içine gömülür, internetsiz açılır */
+  const veriUrl = u => fetch(u).then(r => r.ok ? r.blob() : null).then(b => b ? new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(null); f.readAsDataURL(b); }) : null).catch(() => null);
+  async function htmlOlustur(liste, baslik) {
+    let g = liste.map(o => sayfaBolum(o.p, o.i)).join("");
+    const U2 = [...new Set([...g.matchAll(/<img class="rs" src="([^"]+)"/g)].map(m => m[1]))];
+    for (const u of U2) { const d = await veriUrl(u.replace(/&amp;/g, "&")); if (d) g = g.split('src="' + u + '"').join('src="' + d + '"'); }
+    g = g.replace(/ onerror="[^"]*"/g, "");
+    return '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + E(baslik) + '</title><style>@page{size:A4 portrait;margin:14mm}body{margin:0;background:#e9e9e9}' + SCSS +
+      '.sy.ss{background:#fff;margin:10mm auto;box-shadow:0 0 0 14mm #fff,0 2px 14px 14mm rgba(0,0,0,.18)}.ust{position:sticky;top:0;z-index:5;background:#1C1F17;color:#fff;font:600 15px Arial,sans-serif;padding:10px 16px;display:flex;gap:12px;align-items:center}.ust span{flex:1}.ust button{font:inherit;padding:6px 14px;border-radius:6px;border:0;cursor:pointer}.ust .gz2{color:#ff6b6b;letter-spacing:3px}' +
+      '@media print{body{background:#fff}.ust{display:none}.sy.ss{margin:0 auto;box-shadow:none}.sy+.sy{break-before:page;page-break-before:always}}</style></head><body><div class="ust"><span>' + E(baslik) + ' · ' + liste.length + ' sayfa <b class="gz2">GİZLİ</b></span><button onclick="window.print()">Yazdır / PDF</button></div>' + g + "</body></html>";
+  }
+  async function htmlVer(el) {
+    const d = D(), tek = el && el.dataset.tek, deg = el && el.dataset.deg;
+    const liste = tek ? sec([SU.sid]) : deg ? degisenler() : d.sayfalar.map((p, i) => ({ p, i }));
+    if (!liste.length) return toast("Sayfa yok.");
+    toast("HTML hazırlanıyor…");
+    const ad = tek ? "Sivil_Savunma_Sayfa_" + (liste[0].i + 1) : deg ? "Sivil_Savunma_Degisen_Sayfalar" : "Sivil_Savunma_Plani_" + (d.donem || "");
+    const h = await htmlOlustur(liste, (d.kurum.okul || "") + " Sivil Savunma Planı " + (d.donem || ""));
+    if (await dosyaKaydet(ad + ".html", h, "text/html")) toast("HTML dosyası indirildi (GİZLİ – paylaşmayın).");
+  }
+
   /* ---------- sayfa-veri ilişkisi ---------- */
   function sayfalarda(rx) { return D().sayfalar.map((p, i) => ({ p, i })).filter(o => rx.test(o.p.metin)); }
   const grupSayfa = { komisyon: /\{\{(tablo|imza):komisyon\}\}|\{\{imza\}\}/, onay: /\{\{tablo:onay\}\}/, siginak: /\{\{tablo:siginak\}\}/, protokol: /\{\{(p:|imza:protokol)/ };
@@ -219,10 +240,10 @@
     let on = "";
     if (p) { const r = sigdir(p, i); on = (r.tas ? '<p class="svtas">Bu sayfa A4\'e sığmıyor; metni kısaltın ya da sayfayı ikiye bölün.</p>' : "") + '<div id="svOlc"><section class="sy ss" style="--fs:' + r.fs + 'pt">' + r.html + "</section></div>"; }
     return '<div class="toolbar"><input type="search" id="svAra" placeholder="Sayfalarda ara (ör. itfaiye, EK-16, sığınak)" value="' + E(SU.ara) + '" style="flex:1;min-width:200px">' +
-      '<button class="btn sm" data-sv="tumYaz" data-h="1">Tüm planı yazdır</button><button class="btn sm" data-sv="tumYaz">Tüm planı PDF</button><button class="btn sm" data-sv="excel">Excel indir</button></div>' +
+      '<button class="btn sm" data-sv="tumYaz" data-h="1">Tüm planı yazdır</button><button class="btn sm" data-sv="tumYaz">Tüm planı PDF</button><button class="btn sm" data-sv="htmlVer">HTML indir</button><button class="btn sm" data-sv="excel">Excel indir</button></div>' +
       '<div class="svd"><div class="svl">' + (liste || '<p style="padding:10px">Eşleşen sayfa yok.</p>') + "</div><div>" +
       (p ? '<div class="toolbar"><button class="btn sm" data-sv="kay" data-y="-1"' + (i ? "" : " disabled") + '>‹ Önceki</button><span class="say"><b>' + (i + 1) + ". sayfa</b> · " + E(p.ek ? p.ek + " · " : "") + E(p.baslik) + (deg.has(p.id) ? ' · <span style="color:var(--warn)">son basımdan sonra değişti</span>' : "") + "</span>" +
-        '<button class="btn sm" data-sv="kay" data-y="1"' + (i < L.length - 1 ? "" : " disabled") + '>Sonraki ›</button><button class="btn sm pri" data-sv="duzen">Düzenle</button><button class="btn sm" data-sv="tekYaz" data-h="1">Bu sayfayı yazdır</button><button class="btn sm" data-sv="tekYaz">PDF indir</button></div><div id="svA">' + on + "</div>" : "") + "</div></div>";
+        '<button class="btn sm" data-sv="kay" data-y="1"' + (i < L.length - 1 ? "" : " disabled") + '>Sonraki ›</button><button class="btn sm pri" data-sv="duzen">Düzenle</button><button class="btn sm" data-sv="tekYaz" data-h="1">Bu sayfayı yazdır</button><button class="btn sm" data-sv="tekYaz">PDF indir</button><button class="btn sm" data-sv="htmlVer" data-tek="1">HTML</button></div><div id="svA">' + on + "</div>" : "") + "</div></div>";
   }
   function satirlar(g, L, alan) {
     return L.map((x, n) => "<tr>" + alan.map(a => '<td><input data-svf="' + g + "|" + n + "|" + a[0] + '" value="' + E(x[a[0]]) + '"' + (a[0] === "ad" ? ' list="kisiDl"' : "") + ' aria-label="' + a[1] + '"></td>').join("") + '<td><button class="btn sm dng" data-sv="satSil" data-g="' + g + '" data-n="' + n + '" aria-label="Satırı sil">Sil</button></td></tr>').join("");
@@ -257,7 +278,7 @@
     const L = degisenler(), d = D();
     const sonT = Object.values(d.basim).map(b => b.t).sort().pop();
     let h = '<div class="toolbar"><span class="say">' + (L.length ? "<b>" + L.length + " sayfa</b> son basımdan sonra değişti. Sadece bunları yazdırıp plandaki eski sayfaların yerine koyabilirsiniz." : "Son basımdan bu yana değişen sayfa yok.") + (sonT ? " Son basım kaydı: " + isoTr(sonT) + "." : "") + "</span>" +
-      (L.length ? '<button class="btn sm pri" data-sv="degYaz" data-h="1">Değişenleri yazdır</button><button class="btn sm" data-sv="degYaz">Değişenleri PDF</button><button class="btn sm" data-sv="basildi">Basıldı say</button>' : "") + "</div>";
+      (L.length ? '<button class="btn sm pri" data-sv="degYaz" data-h="1">Değişenleri yazdır</button><button class="btn sm" data-sv="degYaz">Değişenleri PDF</button><button class="btn sm" data-sv="htmlVer" data-deg="1">Değişenleri HTML</button><button class="btn sm" data-sv="basildi">Basıldı say</button>' : "") + "</div>";
     if (L.length) h += '<section class="panel"><ul class="svdeg">' + L.map(o => '<li><b>' + (o.i + 1) + ". sayfa</b> – " + E(o.p.ek ? o.p.ek + " · " : "") + E(o.p.baslik) + ' <button class="btn sm" data-sv="git" data-id="' + o.p.id + '">Göster</button> <button class="btn sm" data-sv="tekYaz" data-id="' + o.p.id + '" data-h="1">Yazdır</button></li>').join("") + "</ul></section>";
     return h;
   }
@@ -417,7 +438,7 @@
     grupYaz: el => { const L = sayfalarda(grupRx(el.dataset.g)); yazdir(L, "Sivil_Savunma_" + el.dataset.g, true); },
     basildi: async () => { if (await onay("Değişen sayfaların hepsi basılmış (plana konmuş) sayılsın mı?")) { hepsiBasildi(); kaydet(); ciz(); } },
     gYaz: el => pdfVer("Sivil_Savunma_Gorevlileri", gorevliBelge(), false, SCSS, !!el.dataset.h),
-    excel: excelVer,
+    excel: excelVer, htmlVer,
     satEkle: el => { const L = listeAl(el.dataset.g); L.push(el.dataset.g === "protokol" ? { kurum: "", mudur: "", tel: "" } : el.dataset.g === "onay" ? { makam: "", ad: "", unvan: "", tarih: "" } : el.dataset.g === "komisyon" ? { gorev: "Üye", ad: "", unvan: "", dyy: "" } : { ad: "", gorev: "Personel", dogum: "", adres: "" }); kaydet(); ciz(); },
     satSil: async el => { const L = listeAl(el.dataset.g), x = L[+el.dataset.n]; if (!x || !await onay((x.ad || x.mudur || "Bu satır") + " listeden çıkarılsın mı?", true)) return; L.splice(+el.dataset.n, 1); kaydet(); ciz(); },
     kisiDeg: kisiDegAc, kisiDegUygula, isgAl: isgAlAc, isgUygula, persAl, kurumDoldur,
@@ -430,6 +451,6 @@
     document.addEventListener("change", e => { const el = e.target; if (el.dataset && el.dataset.svf && S.sivil) { yolYaz(el.dataset.svf, el.value.trim()); const ust = document.querySelector(".svt"); if (ust) ust.outerHTML = ustBar(); } });
     document.addEventListener("input", e => { const el = e.target; if (el.id === "svAra") { SU.ara = el.value; clearTimeout(SU.t); SU.t = setTimeout(() => { const a = document.activeElement === el; ciz(); const y = document.getElementById("svAra"); if (a && y) { y.focus(); y.setSelectionRange(y.value.length, y.value.length); } }, 250); } });
   }
-  window.__sivil = { yukle: planYukle, al: planAl, degisenler: () => S.sivil ? degisenler().length : 0 };
+  window.__sivil = { html: htmlOlustur, yukle: planYukle, al: planAl, degisenler: () => S.sivil ? degisenler().length : 0 };
   if (U.tab === "sivil") ciz();
 })();
