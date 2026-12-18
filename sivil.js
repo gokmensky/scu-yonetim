@@ -11,7 +11,8 @@
   const E = s => esc(s == null ? "" : s);
   const TU = s => (typeof trUp === "function" ? trUp(s) : String(s || "").toLocaleUpperCase("tr-TR"));
   const NR = s => String(s || "").toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
-  const resimUrl = f => { try { return new URL("sivil/" + f, document.baseURI).href; } catch (e) { return "sivil/" + f; } };
+  const GOM = (() => { try { return window.parent && window.parent.__svGomulu || window.__svGomulu || null; } catch (e) { return null; } })();
+  const resimUrl = f => { if (GOM && GOM.resim && GOM.resim[f]) return GOM.resim[f]; try { return new URL("sivil/" + f, document.baseURI).href; } catch (e) { return "sivil/" + f; } };
   const isoTr = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : s || ""; };
 
   /* ---------- veri ---------- */
@@ -24,6 +25,7 @@
   }
   async function planYukle(zorla) {
     if (S.sivil && !zorla) return true;
+    if (GOM && GOM.plan) { S.sivil = duzenle(JSON.parse(JSON.stringify(GOM.plan.veri || GOM.plan))); hepsiBasildi(); kaydet(); return true; }
     try {
       const r = await fetch("sivil/plan.json", { cache: "no-store" });
       if (!r.ok) return false;
