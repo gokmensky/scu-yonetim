@@ -13,6 +13,11 @@
   const NR = s => String(s || "").toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
   const GOM = (() => { try { return window.parent && window.parent.__svGomulu || window.__svGomulu || null; } catch (e) { return null; } })();
   const resimUrl = f => { if (GOM && GOM.resim && GOM.resim[f]) return GOM.resim[f]; try { return new URL("sivil/" + f, document.baseURI).href; } catch (e) { return "sivil/" + f; } };
+  const AN = s => String(s || "").toLocaleLowerCase("tr-TR").replace(/[^a-zçğıöşüâîû]/g, "");
+  let EKRAN = false;
+  function persDurum(ad, gorev) { if (!SU.pers || !SU.pers.size || !ad || /öğrenci/i.test(gorev || "")) return ""; const x = SU.pers.get(AN(ad)); return !x ? "yok" : x.ayr ? "ayrildi" : ""; }
+  const DURUM_AD = { yok: "Personel listesinde yok", ayrildi: "Görevden ayrılmış" };
+  const adH = (ad, gorev) => { const d = EKRAN ? persDurum(ad, gorev) : ""; return d ? '<span class="svyok" title="' + DURUM_AD[d] + '">' + E(ad) + "</span>" : E(ad); };
   const isoTr = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : s || ""; };
 
   /* ---------- veri ---------- */
@@ -56,7 +61,7 @@
     return null;
   }
   const satirIci = s => E(s.replace(/\{\{([^}]+)\}\}/g, (m, t) => { const v = deger(t); return v == null ? m : v; })).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-  const imzaKutu = (ad, unvan, ek) => '<div class="svi"><div class="sva">' + E(ad) + '</div><div>' + E(unvan) + "</div>" + (ek ? "<div>" + E(ek) + "</div>" : "") + "</div>";
+  const imzaKutu = (ad, unvan, ek, dis) => '<div class="svi"><div class="sva">' + (dis ? E(ad) : adH(ad)) + '</div><div>' + E(unvan) + "</div>" + (ek ? "<div>" + E(ek) + "</div>" : "") + "</div>";
   function mudur() { const d = D(); const k = d.komisyon.find(x => /başkan/i.test(x.gorev)) || d.komisyon[0] || d.onay[0] || {}; return k; }
   function tablo(rows, bas, cls) { return '<table class="' + (cls || "ct") + '">' + (bas ? "<thead><tr>" + bas.map(h => "<th>" + h + "</th>").join("") + "</tr></thead>" : "") + "<tbody>" + rows.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</tbody></table>"; }
   function blok(t) {
@@ -69,10 +74,10 @@
     if (t === "imza:komisyon") return '<div class="svz izg">' + d.komisyon.map(k => imzaKutu(k.ad, k.unvan, k.gorev)).join("") + "</div>";
     if (a[0] === "imza" && a[1] === "protokol") {
       const p = d.protokol[+a[2] || 0] || {}, m = mudur();
-      return '<div class="svz iki">' + imzaKutu(m.ad, d.kurum.okul + " Müdürü", "İmza – Mühür") + imzaKutu(p.mudur || "……………………", (p.kurum || "") + " Müdürü", "İmza – Mühür") + "</div>";
+      return '<div class="svz iki">' + imzaKutu(m.ad, d.kurum.okul + " Müdürü", "İmza – Mühür") + imzaKutu(p.mudur || "……………………", (p.kurum || "") + " Müdürü", "İmza – Mühür", true) + "</div>";
     }
     if (t === "tablo:onay") return tablo(d.onay.map(o => ["<b>" + E(o.makam) + "</b>", E(o.ad) + "<br>" + E(o.unvan), '<div style="height:24mm"></div>', E(o.tarih || "")]), ["MAKAM", "ADI SOYADI / UNVANI", "İMZA", "TARİH"], "ct onay");
-    if (t === "tablo:komisyon") return tablo(d.komisyon.map(k => [E(k.gorev), E(k.ad), E(k.unvan), E(k.dyy)]), ["GÖREVİ", "ADI SOYADI", "UNVANI", "DOĞUM YERİ VE TARİHİ"]);
+    if (t === "tablo:komisyon") return tablo(d.komisyon.map(k => [E(k.gorev), adH(k.ad), E(k.unvan), E(k.dyy)]), ["GÖREVİ", "ADI SOYADI", "UNVANI", "DOĞUM YERİ VE TARİHİ"]);
     if (t === "tablo:sayilar") {
       const s = d.sayilar, ks = ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci", "ogrenci"], top = ks.reduce((a, k) => a + (parseInt(s[k], 10) || 0), 0);
       return tablo([ks.map(k => E(s[k] || "-")).concat("<b>" + top + "</b>")], ["Müdür", "Müdür Yrd.", "Öğretmen", "Memur", "Hizmetli", "İşçi", "Öğrenci", "Toplam"]);
@@ -82,15 +87,15 @@
       R.push(["", "<b>TOPLAM</b>", "<b>" + tb + "</b>", "<b>" + tp + "</b>", "<b>" + (tb + tp) + "</b>"]);
       return tablo(R, ["S.No", "SERVİSİN ADI", "EKİP BAŞI / AMİR", "PERSONEL", "TOPLAM"]);
     }
-    if (t === "liste:kontrol") return d.servis.kontrol.kisi.map((x, i) => "<p>" + "abcdefghijklmnoprstuvyz"[i] + ") <b>" + E(x.gorev) + ":</b> " + E(x.ad) + "</p>").join("");
+    if (t === "liste:kontrol") return d.servis.kontrol.kisi.map((x, i) => "<p>" + "abcdefghijklmnoprstuvyz"[i] + ") <b>" + E(x.gorev) + ":</b> " + adH(x.ad, x.gorev) + "</p>").join("");
     if (a[0] === "tablo" && a[1] === "personel") {
       const L = (d.servis[a[2]] || {}).kisi || [];
-      return tablo(L.map((x, i) => [String(i + 1), E(x.ad), E(x.gorev), E(x.dogum), E(x.adres), "", ""]), ["S.No", "ADI VE SOYADI", "SERVİSTEKİ GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ", "İMZA", "TARİH"], "ct per");
+      return tablo(L.map((x, i) => [String(i + 1), adH(x.ad, x.gorev), E(x.gorev), E(x.dogum), E(x.adres), "", ""]), ["S.No", "ADI VE SOYADI", "SERVİSTEKİ GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ", "İMZA", "TARİH"], "ct per");
     }
-    if (t === "tablo:siginak") return tablo(d.siginak.map((x, i) => [String(i + 1), E(x.ad), E(x.gorev), E(x.dogum), E(x.adres)]), ["S.No", "ADI SOYADI", "GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ"], "ct per");
+    if (t === "tablo:siginak") return tablo(d.siginak.map((x, i) => [String(i + 1), adH(x.ad), E(x.gorev), E(x.dogum), E(x.adres)]), ["S.No", "ADI SOYADI", "GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ"], "ct per");
     if (t === "tablo:yangin") {
       const R = [];
-      ["sondurme", "kurtarma", "ilkyardim", "koruma"].forEach(k => { const L = (S.gorev && S.gorev[k] && S.gorev[k].kisi) || []; L.forEach((x, i) => R.push([i ? "" : "<b>" + ISG_AD[k] + " Ekibi</b>", E(x.ad), E(x.gorev || ""), E(x.unvan || "")])); });
+      ["sondurme", "kurtarma", "ilkyardim", "koruma"].forEach(k => { const L = (S.gorev && S.gorev[k] && S.gorev[k].kisi) || []; L.forEach((x, i) => R.push([i ? "" : "<b>" + ISG_AD[k] + " Ekibi</b>", adH(x.ad), E(x.gorev || ""), E(x.unvan || "")])); });
       return R.length ? tablo(R, ["EKİBİ", "ADI SOYADI", "EKİPTEKİ GÖREVİ", "UNVANI"]) : '<p class="bos">(İSG sekmesindeki acil durum ekipleri burada listelenir.)</p>';
     }
     if (t === "envanter:yangin") return "";
@@ -142,7 +147,7 @@
     ".svk table input{width:100%;min-width:90px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:inherit;font-size:13.5px;background:var(--surface)}.svk h3{margin:18px 0 6px;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.svk h3 .sp{flex:1}" +
     ".svk .yer{font-size:12.5px;color:var(--muted);margin:0 0 6px}.svk .yer button{border:0;background:none;color:var(--info,#2563A8);cursor:pointer;text-decoration:underline;padding:0 3px;font:inherit}.svtas{color:var(--err);font-weight:700}" +
     ".sved textarea{width:100%;min-height:52vh;font:13px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;box-sizing:border-box}.svipu{font-size:12.5px;color:var(--muted);line-height:1.5}.svipu code{background:var(--surface2);padding:0 3px;border-radius:3px}" +
-    ".svdeg li{margin:3px 0}.svfark ins{background:var(--ok-soft);text-decoration:none}.svfark del{background:var(--err-soft)}";
+    ".ss .svyok{background:#FFE08A;box-shadow:0 0 0 1px #D97706;color:#7A2E00;border-radius:2px}.svyokI{background:#FFF3C4!important;border-color:#D97706!important}.svrozet{display:inline-block;font-size:11.5px;font-weight:700;color:#7A2E00;background:#FFE08A;border-radius:10px;padding:1px 8px;margin-left:6px;white-space:nowrap}.svuyari{border:1px solid #D97706;background:#FFF8E1;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:#3d2a00}.svuyari button{margin:3px 4px 0 0}.svl .uy{color:#B45309;font-weight:700}.svdeg li{margin:3px 0}.svfark ins{background:var(--ok-soft);text-decoration:none}.svfark del{background:var(--err-soft)}";
   function cssEkle() { if (document.getElementById("svCss")) return; const st = document.createElement("style"); st.id = "svCss"; st.textContent = SCSS + ON_CSS; document.head.appendChild(st); }
 
   /* sayfaya sığdırma: içerik taşarsa yazı boyutunu küçült */
@@ -233,22 +238,48 @@
     const b = (k, t) => '<button class="btn sm" data-sv="alt" data-k="' + k + '" aria-pressed="' + (SU.alt === k) + '">' + t + "</button>";
     return '<div class="svt">' + b("sayfa", "Plan sayfaları") + b("ekip", "Ekipler ve görevliler") + b("kurum", "Kurum ve plan bilgileri") + b("degisen", "Değişen sayfalar" + (n ? " (" + n + ")" : "")) + "</div>";
   }
+  function yabancilar() {
+    const d = D(), M = new Map();
+    const ek = (x, yer) => { const du = persDurum(x.ad, x.gorev); if (!du) return; const k = AN(x.ad); if (!M.has(k)) M.set(k, { ad: x.ad, du, yer: [] }); M.get(k).yer.push(yer); };
+    d.komisyon.forEach(x => ek(x, "Komisyon")); SERV.forEach(k => d.servis[k].kisi.forEach(x => ek(x, SERV_AD[k]))); d.siginak.forEach(x => ek(x, "Sığınak"));
+    ["sondurme", "kurtarma", "ilkyardim", "koruma"].forEach(k => ((S.gorev && S.gorev[k] && S.gorev[k].kisi) || []).forEach(x => ek(x, "İSG " + ISG_AD[k] + " ekibi")));
+    return [...M.values()];
+  }
+  function uyariKutu() {
+    if (!SU.pers) return "";
+    if (!SU.pers.size) return '<div class="svuyari">Personel bilgilerine ulaşılamadı; personel olmayan isimler işaretlenemedi.</div>';
+    const L = yabancilar(); if (!L.length) return "";
+    return '<div class="svuyari"><b>' + L.length + " isim</b> personel listesinde yok ya da görevden ayrılmış. Sayfalarda <span class=\"svrozet\" style=\"margin:0\">sarı</span> görünürler (çıktıda renk olmaz). Değiştirmek için isme tıklayın:<br>" +
+      L.map(x => '<button class="btn sm" data-sv="kisiDeg" data-ad="' + E(x.ad) + '" title="' + E(DURUM_AD[x.du] + " · " + x.yer.join(", ")) + '">' + E(x.ad) + (x.du === "ayrildi" ? " (ayrılmış)" : "") + "</button>").join("") + "</div>";
+  }
+  function uyariSayfalari() {
+    const S2 = new Set(); if (!SU.pers || !SU.pers.size) return S2;
+    EKRAN = true; try { D().sayfalar.forEach(p => { if (/\{\{/.test(p.metin) && govdeHtml(p.metin).includes("svyok")) S2.add(p.id); }); } finally { EKRAN = false; }
+    return S2;
+  }
+  async function persYukle() {
+    const L = await personelListe(), bug = new Date().toISOString().slice(0, 10), M = new Map();
+    L.forEach(p => { if (p && p.ad) M.set(AN(p.ad), { p, ayr: !!(p.ayrilis && p.ayrilis < bug) }); });
+    SU.pers = M; return L;
+  }
   function vSayfa() {
     const d = D(), L = d.sayfalar, ara = NR(SU.ara);
     if (!L.find(p => p.id === SU.sid)) SU.sid = (L[0] || {}).id || "";
     const i = L.findIndex(p => p.id === SU.sid), p = L[i], deg = new Set(degisenler().map(o => o.p.id));
+    const uyS = uyariSayfalari();
     const liste = L.map((x, j) => ({ x, j })).filter(o => !ara || NR(o.x.baslik + " " + o.x.ek + " " + o.x.metin).includes(ara))
-      .map(o => '<button data-sv="git" data-id="' + o.x.id + '" aria-current="' + (o.x.id === SU.sid) + '"><span class="n">' + (o.j + 1) + "</span><span>" + E(o.x.baslik) + "</span>" + (deg.has(o.x.id) ? '<span class="dg" title="Son basımdan sonra değişti">●</span>' : "") + "</button>").join("");
+      .map(o => '<button data-sv="git" data-id="' + o.x.id + '" aria-current="' + (o.x.id === SU.sid) + '"><span class="n">' + (o.j + 1) + "</span><span>" + E(o.x.baslik) + "</span>" + (uyS.has(o.x.id) ? '<span class="uy" title="Personel listesinde olmayan isim var">!</span>' : "") + (deg.has(o.x.id) ? '<span class="dg" title="Son basımdan sonra değişti">●</span>' : "") + "</button>").join("");
     let on = "";
-    if (p) { const r = sigdir(p, i); on = (r.tas ? '<p class="svtas">Bu sayfa A4\'e sığmıyor; metni kısaltın ya da sayfayı ikiye bölün.</p>' : "") + '<div id="svOlc"><section class="sy ss" style="--fs:' + r.fs + 'pt">' + r.html + "</section></div>"; }
-    return '<div class="toolbar"><input type="search" id="svAra" placeholder="Sayfalarda ara (ör. itfaiye, EK-16, sığınak)" value="' + E(SU.ara) + '" style="flex:1;min-width:200px">' +
+    if (p) { EKRAN = true; let r; try { r = sigdir(p, i); } finally { EKRAN = false; } on = (r.tas ? '<p class="svtas">Bu sayfa A4\'e sığmıyor; metni kısaltın ya da sayfayı ikiye bölün.</p>' : "") + '<div id="svOlc"><section class="sy ss" style="--fs:' + r.fs + 'pt">' + r.html + "</section></div>"; }
+    return uyariKutu() + '<div class="toolbar"><input type="search" id="svAra" placeholder="Sayfalarda ara (ör. itfaiye, EK-16, sığınak)" value="' + E(SU.ara) + '" style="flex:1;min-width:200px">' +
       '<button class="btn sm" data-sv="tumYaz" data-h="1">Tüm planı yazdır</button><button class="btn sm" data-sv="tumYaz">Tüm planı PDF</button><button class="btn sm" data-sv="htmlVer">HTML indir</button><button class="btn sm" data-sv="excel">Excel indir</button></div>' +
       '<div class="svd"><div class="svl">' + (liste || '<p style="padding:10px">Eşleşen sayfa yok.</p>') + "</div><div>" +
       (p ? '<div class="toolbar"><button class="btn sm" data-sv="kay" data-y="-1"' + (i ? "" : " disabled") + '>‹ Önceki</button><span class="say"><b>' + (i + 1) + ". sayfa</b> · " + E(p.ek ? p.ek + " · " : "") + E(p.baslik) + (deg.has(p.id) ? ' · <span style="color:var(--warn)">son basımdan sonra değişti</span>' : "") + "</span>" +
         '<button class="btn sm" data-sv="kay" data-y="1"' + (i < L.length - 1 ? "" : " disabled") + '>Sonraki ›</button><button class="btn sm pri" data-sv="duzen">Düzenle</button><button class="btn sm" data-sv="tekYaz" data-h="1">Bu sayfayı yazdır</button><button class="btn sm" data-sv="tekYaz">PDF indir</button><button class="btn sm" data-sv="htmlVer" data-tek="1">HTML</button></div><div id="svA">' + on + "</div>" : "") + "</div></div>";
   }
   function satirlar(g, L, alan) {
-    return L.map((x, n) => "<tr>" + alan.map(a => '<td><input data-svf="' + g + "|" + n + "|" + a[0] + '" value="' + E(x[a[0]]) + '"' + (a[0] === "ad" ? ' list="kisiDl"' : "") + ' aria-label="' + a[1] + '"></td>').join("") + '<td><button class="btn sm dng" data-sv="satSil" data-g="' + g + '" data-n="' + n + '" aria-label="Satırı sil">Sil</button></td></tr>').join("");
+    const kont = g !== "onay" && g !== "protokol";
+    return L.map((x, n) => { const du = kont ? persDurum(x.ad, x.gorev) : ""; return "<tr>" + alan.map(a => '<td><input data-svf="' + g + "|" + n + "|" + a[0] + '" value="' + E(x[a[0]]) + '"' + (a[0] === "ad" ? ' list="kisiDl"' + (du ? ' class="svyokI" title="' + DURUM_AD[du] + '"' : "") : "") + ' aria-label="' + a[1] + '"></td>').join("") + '<td style="white-space:nowrap">' + (du ? '<button class="btn sm" data-sv="kisiDeg" data-ad="' + E(x.ad) + '" title="' + DURUM_AD[du] + ' – değiştir">Değiştir</button> ' : "") + '<button class="btn sm dng" data-sv="satSil" data-g="' + g + '" data-n="' + n + '" aria-label="Satırı sil">Sil</button></td></tr>'; }).join("");
   }
   function grupTab(g, baslik, L, alan, ek) {
     return '<h3>' + E(baslik) + ' <span class="sp"></span>' + (ek || "") + '<button class="btn sm" data-sv="satEkle" data-g="' + g + '">+ Kişi ekle</button></h3>' + yerSatir(g.split(".")[0] === "servis" ? g.split(".")[1] : g) +
@@ -256,8 +287,8 @@
   }
   function vEkip() {
     const d = D(), KA = [["ad", "Adı soyadı"], ["gorev", "Görevi"], ["dogum", "Doğum tarihi"], ["adres", "Ev adresi"]];
-    let h = '<div class="toolbar"><span class="say">Bir ismi değiştirdiğinizde bağlı sayfalar kendiliğinden güncellenir ve <b>Değişen sayfalar</b> listesine düşer.</span>' +
-      '<button class="btn sm pri" data-sv="kisiDeg">Kişi değiştir</button><button class="btn sm" data-sv="isgAl">İSG ekiplerinden al</button><button class="btn sm" data-sv="persAl">Personel bilgilerinden tamamla</button>' +
+    let h = uyariKutu() + '<div class="toolbar"><span class="say">Bir ismi değiştirdiğinizde bağlı sayfalar kendiliğinden güncellenir ve <b>Değişen sayfalar</b> listesine düşer.</span>' +
+      '<button class="btn sm pri" data-sv="kisiDeg">Kişi değiştir</button><button class="btn sm" data-sv="isgAl">İSG ekiplerinden al</button><button class="btn sm" data-sv="persAl">Personel bilgileriyle eşitle</button>' +
       '<button class="btn sm" data-sv="gYaz" data-h="1">Yazdır</button><button class="btn sm" data-sv="gYaz">PDF indir</button><button class="btn sm" data-sv="excel">Excel indir</button></div><div class="svk">';
     h += grupTab("komisyon", "Sivil savunma komisyonu", d.komisyon, [["gorev", "Görevi"], ["ad", "Adı soyadı"], ["unvan", "Unvanı"], ["dyy", "Doğum yeri-tarihi"]]);
     SERV.forEach(k => { const s = d.servis[k]; h += grupTab("servis." + k, s.ad + " (" + s.kisi.length + " kişi)", s.kisi, KA, ISG_ESLE[k] ? '<span class="yer" style="margin:0">İSG karşılığı: ' + ISG_AD[ISG_ESLE[k]] + " ekibi</span>" : ""); });
@@ -291,6 +322,7 @@
       return '<section class="panel"><h2>Sivil savunma planı</h2><p>Plan bu cihazda yok. Daha önce kaydettiğiniz plan dosyasını (.json) yükleyin; plan İSG verisiyle birlikte saklanır ve eşitlenir.</p><div class="toolbar"><button class="btn pri" data-sv="jsonAl">Plan dosyası yükle</button></div></section>';
     }
     const d = duzenle(D());
+    if (!SU.persYuk) { SU.persYuk = true; persYukle().then(async L => { if (L.length && !SU.esit) { SU.esit = true; await esitle(true); } if (U.tab === "sivil") ciz(); }); }
     const v = { sayfa: vSayfa, ekip: vEkip, kurum: vKurum, degisen: vDegisen }[SU.alt] || vSayfa;
     setTimeout(onizOlcek, 0);
     return '<section class="panel" style="padding-bottom:6px"><h2>Sivil savunma planı ' + E(d.donem || "") + ' <span style="font-size:13px;color:var(--err);letter-spacing:2px">GİZLİ</span></h2>' + ustBar() + "</section>" + v();
@@ -334,13 +366,15 @@
     d.siginak.forEach(x => { if (NR(x.ad) === n) R.push(x.gorev); }); d.onay.forEach(x => { if (NR(x.ad) === n) R.push("Onay – " + x.makam); }); d.protokol.forEach(x => { if (NR(x.mudur) === n) R.push("Protokol – " + x.kurum); });
     return R;
   }
-  function kisiDegAc() {
-    const ad = tumIsimler();
+  function kisiDegAc(el) {
+    const on = el && el.dataset && el.dataset.ad || "";
+    const ad = tumIsimler(); if (on && !ad.includes(on)) ad.push(on);
     dlg("Kişi değiştir", '<p>Seçtiğiniz kişi plandaki <b>bütün</b> görevlerinde (komisyon, servisler, sığınak, onay, protokol) ve sayfa metinlerinde yenisiyle değiştirilir. Değişen sayfalar size listelenir; yalnızca onları yazdırabilirsiniz.</p>' +
       '<div class="grid3" style="grid-template-columns:1fr 1fr"><label>Görevden ayrılan<select id="svEski" style="width:100%"><option value="">Seçin…</option>' + ad.map(a => '<option value="' + E(a) + '">' + E(a) + "</option>").join("") + '</select></label><label>Yerine gelen<input id="svYeni" list="kisiDl" style="width:100%" placeholder="Ad SOYAD"></label></div>' +
       '<div id="svGor" class="svipu"></div><div class="grid3"><label>Unvanı (boşsa eskisi kalır)<input id="svYU" style="width:100%"></label><label>Doğum tarihi (gg/aa/yyyy)<input id="svYD" style="width:100%"></label><label>Ev adresi<input id="svYA" style="width:100%"></label></div><p class="svipu">Unvan, doğum tarihi ve adres boş kalırsa <b>Personel bilgilerinden</b> otomatik doldurulmaya çalışılır.</p>',
       '<button class="btn" data-a="dlgKapat">Vazgeç</button><button class="btn pri" data-sv="kisiDegUygula">Değiştir</button>');
-    document.getElementById("svEski").addEventListener("change", e => { const g = kisiGorevleri(e.target.value); document.getElementById("svGor").innerHTML = g.length ? "Görevleri: " + g.map(E).join(" · ") : ""; });
+    const se = document.getElementById("svEski"), gos = () => { const g = kisiGorevleri(se.value); document.getElementById("svGor").innerHTML = g.length ? "Görevleri: " + g.map(E).join(" · ") : ""; };
+    se.addEventListener("change", gos); if (on) { se.value = on; gos(); document.getElementById("svYeni").focus(); }
   }
   function planda(ad) { const d = D(), n = NR(ad); let r = null; SERV.concat(["_s"]).forEach(k => (k === "_s" ? d.siginak : d.servis[k].kisi).forEach(x => { if (!r && NR(x.ad) === n && (x.dogum || x.adres)) r = x; })); return r || {}; }
   async function personelListe() {
@@ -406,16 +440,39 @@
     kaydet(); dlgKapa();
     sonucGoster("İSG ekipleri aktarıldı", sec.length + " servis güncellendi.", d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i)));
   }
-  async function persAl() {
-    const P = await personelListe(); if (!P.length) return toast("Personel bilgilerine ulaşılamadı.");
-    const d = D(), once = new Map(d.sayfalar.map((p, i) => [p.id, sayfaOzet(p, i)])); let n = 0;
-    const bul = ad => { const p = P.find(x => NR(x.ad) === NR(ad)); return p ? persBilgi(p) : null; };
-    const tam = x => { const b = bul(x.ad); if (!b) return; if (!x.dogum && b.dogum) { x.dogum = b.dogum; n++; } if (!x.adres && b.adres) { x.adres = b.adres; n++; } };
+  /* personel ⇄ plan: boş alanları iki yönlü tamamlar (dolu alana dokunmaz) */
+  const trIso = s => { const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(String(s || "").trim()); return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : ""; };
+  const dyyAyir = s => { const m = /^(.*?)[\s-]+(\d{1,2}[./]\d{1,2}[./]\d{4})\s*$/.exec(String(s || "").trim()); return m ? { yer: m[1].trim(), dogum: m[2].replace(/\./g, "/") } : { yer: String(s || "").trim(), dogum: "" }; };
+  async function esitle(sessiz) {
+    const P = await persYukle(); if (!P.length) { if (!sessiz) toast("Personel bilgilerine ulaşılamadı."); return; }
+    const d = D(), once = new Map(d.sayfalar.map((p, i) => [p.id, sayfaOzet(p, i)])); let n = 0, m = 0;
+    const bul = ad => P.find(x => AN(x.ad) === AN(ad));
+    const tam = x => { const p = bul(x.ad); if (!p) return; const b = persBilgi(p); if (!x.dogum && b.dogum) { x.dogum = b.dogum; n++; } if (!x.adres && b.adres) { x.adres = b.adres; n++; } };
     SERV.forEach(k => d.servis[k].kisi.forEach(tam)); d.siginak.forEach(tam);
-    d.komisyon.forEach(x => { const b = bul(x.ad); if (!b) return; if (!x.unvan && b.unvan) { x.unvan = b.unvan; n++; } if (!x.dyy && b.dyy) { x.dyy = b.dyy; n++; } });
-    kaydet();
-    if (!n) { ciz(); return toast("Boş alan yok ya da personel bilgilerinde karşılığı bulunamadı."); }
-    sonucGoster("Personel bilgilerinden tamamlandı", n + " boş alan dolduruldu.", d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i)));
+    d.komisyon.forEach(x => { const p = bul(x.ad); if (!p) return; const b = persBilgi(p); if (!x.unvan && b.unvan) { x.unvan = b.unvan; n++; } if (!x.dyy && b.dyy && p.dyeri) { x.dyy = b.dyy; n++; } else if (x.dyy && !dyyAyir(x.dyy).yer && p.dyeri) { x.dyy = p.dyeri + "-" + x.dyy; n++; } });
+    /* plandaki bilgileri personel kayıtlarına aktar */
+    const Y = new Map();
+    const topla = (ad, o) => { const k = AN(ad); if (!k) return; const v = Y.get(k) || {}; Object.keys(o).forEach(a => { if (o[a] && !v[a]) v[a] = o[a]; }); Y.set(k, v); };
+    SERV.forEach(k => d.servis[k].kisi.forEach(x => { if (!/öğrenci/i.test(x.gorev || "")) topla(x.ad, { dogum: trIso(x.dogum), adres: x.adres }); }));
+    d.siginak.forEach(x => topla(x.ad, { dogum: trIso(x.dogum), adres: x.adres }));
+    d.komisyon.forEach(x => { const a = dyyAyir(x.dyy); topla(x.ad, { dyeri: a.yer, dogum: trIso(a.dogum) }); });
+    const ihtiyac = P.some(p => { const v = Y.get(AN(p.ad)); return v && ((v.dogum && !p.dogum) || (v.dyeri && !p.dyeri) || (v.adres && !(p.ek && p.ek.adres))); });
+    if (ihtiyac) {
+      try {
+        const UST = window.parent, ex = await UST.__modVeri("personel");
+        (ex.durum.kisi || []).forEach(p => { const v = Y.get(AN(p.ad)); if (!v) return;
+          if (v.dogum && !p.dogum) { p.dogum = v.dogum; m++; } if (v.dyeri && !p.dyeri) { p.dyeri = v.dyeri; m++; }
+          if (v.adres && !(p.ek && p.ek.adres)) { p.ek = Object.assign({}, p.ek || {}, { adres: v.adres }); m++; } });
+        const fr = UST.document.getElementById("f-personel"), w = fr && fr.contentWindow;
+        if (m && w && w.__yedek && w.__yedek.import) { await w.__yedek.import(ex); await persYukle(); } else m = 0;
+      } catch (e) { m = 0; }
+    }
+    if (n) kaydet();
+    const deg = d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i));
+    const msj = (n ? n + " boş alan personel bilgilerinden plana" : "") + (n && m ? ", " : "") + (m ? m + " bilgi plandan personel kayıtlarına" : "") + " aktarıldı.";
+    if (sessiz) { if (n || m) toast("Sivil savunma: " + msj); return; }
+    if (!n && !m) { ciz(); return toast("İki taraf da güncel; tamamlanacak boş alan yok."); }
+    if (deg.length) sonucGoster("Personel bilgileriyle eşitlendi", msj, deg); else { ciz(); toast(msj); }
   }
   function kurumDoldur() {
     const K = typeof KURUM === "function" ? KURUM() : {}, d = D(); let n = 0;
@@ -443,7 +500,7 @@
     excel: excelVer, htmlVer,
     satEkle: el => { const L = listeAl(el.dataset.g); L.push(el.dataset.g === "protokol" ? { kurum: "", mudur: "", tel: "" } : el.dataset.g === "onay" ? { makam: "", ad: "", unvan: "", tarih: "" } : el.dataset.g === "komisyon" ? { gorev: "Üye", ad: "", unvan: "", dyy: "" } : { ad: "", gorev: "Personel", dogum: "", adres: "" }); kaydet(); ciz(); },
     satSil: async el => { const L = listeAl(el.dataset.g), x = L[+el.dataset.n]; if (!x || !await onay((x.ad || x.mudur || "Bu satır") + " listeden çıkarılsın mı?", true)) return; L.splice(+el.dataset.n, 1); kaydet(); ciz(); },
-    kisiDeg: kisiDegAc, kisiDegUygula, isgAl: isgAlAc, isgUygula, persAl, kurumDoldur,
+    kisiDeg: kisiDegAc, kisiDegUygula, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
     jsonVer: async () => { const j = JSON.stringify({ app: "scu-sivil-plan", v: 1, at: new Date().toISOString(), veri: D() }); if (await dosyaKaydet("Sivil_Savunma_Plani_" + (D().donem || "") + ".json", j, "application/json")) toast("Plan dosyası kaydedildi (GİZLİ – paylaşmayın)."); },
     jsonAl: () => { let i = document.getElementById("svDosya"); if (!i) { i = document.createElement("input"); i.type = "file"; i.id = "svDosya"; i.accept = ".json,application/json"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", async () => { const f = i.files[0]; i.value = ""; if (!f) return; try { const j = JSON.parse(await f.text()); if (S.sivil && !await onay("Mevcut plan bu dosyadakiyle değiştirilsin mi?", true)) return; planAl(j); } catch (e) { toast("Dosya okunamadı."); } }); } i.click(); }
   };
