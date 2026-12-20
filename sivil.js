@@ -2,12 +2,18 @@
    Bu dosyada plan içeriği yoktur; plan S.sivil içinde (İSG verisiyle birlikte) saklanır.
    İSG modülünün kapsamında (S, U, V, kaydet, ciz, esc, toast, onay, pdfVer, dosyaKaydet, nrm, trUp) çalışır. */
 (function () {
-  const SERV = ["kontrol", "itfaiye", "kurtarma", "ilkyardim", "emniyet", "sosyal", "teknik"];
+  const SERV_SIVIL = ["kontrol", "itfaiye", "kurtarma", "ilkyardim", "emniyet", "sosyal", "teknik"];
   const SERV_AD = { kontrol: "Kontrol merkezi ve karargah", itfaiye: "İtfaiye", kurtarma: "Kurtarma", ilkyardim: "İlk yardım", emniyet: "Emniyet ve kılavuz", sosyal: "Sosyal yardım", teknik: "Teknik onarım" };
-  const ISG_ESLE = { itfaiye: "sondurme", kurtarma: "kurtarma", ilkyardim: "ilkyardim", emniyet: "koruma" };
+  const PLAN = {
+    sivil: { ad: "Sivil savunma planı", kapak: "SİVİL SAVUNMA PLANI", dosya: "sivil/plan.json", gom: "plan", dad: "Sivil_Savunma", esle: { itfaiye: "sondurme", kurtarma: "kurtarma", ilkyardim: "ilkyardim", emniyet: "koruma" }, amir: "kontrol", ay: 8, ayAd: "Eylül", gruplar: ["komisyon", "siginak", "onay", "protokol"], kis: "SS", grupAd: "servis" },
+    sabotaj: { ad: "Sabotajlara karşı koruma planı", kapak: "SABOTAJLARA KARŞI KORUMA PLANI", dosya: "sivil/sabotaj.json", gom: "sabotaj", dad: "Sabotaj_Koruma", esle: { fiziki: "koruma" }, amir: "amir", ay: 1, ayAd: "Şubat", gruplar: ["onay"], kis: "SB", grupAd: "grup" }
+  };
   const ISG_AD = { sondurme: "Söndürme", kurtarma: "Kurtarma", ilkyardim: "İlk yardım", koruma: "Koruma" };
   const SU = window.__svU || (window.__svU = { alt: "sayfa", sid: "", ara: "", yuk: false });
-  const D = () => S.sivil;
+  const PK = () => (SU.plan === "sabotaj" ? "sabotaj" : "sivil");
+  const PT = () => PLAN[PK()];
+  const D = () => S[PK()];
+  const SV = () => Object.keys((D() && D().servis) || {});
   const E = s => esc(s == null ? "" : s);
   const TU = s => (typeof trUp === "function" ? trUp(s) : String(s || "").toLocaleUpperCase("tr-TR"));
   const NR = s => String(s || "").toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
@@ -53,25 +59,42 @@
   /* ---------- veri ---------- */
   function duzenle(d) {
     d.kurum = d.kurum || {}; d.sayilar = d.sayilar || {}; d.onay = d.onay || []; d.komisyon = d.komisyon || [];
-    d.servis = d.servis || {}; SERV.forEach(k => { const s = d.servis[k] = d.servis[k] || { ad: SERV_AD[k], kisi: [] }; s.kisi = s.kisi || []; });
+    d.servis = d.servis || {}; if ((d.tur || "sivil") === "sivil") SERV_SIVIL.forEach(k => { d.servis[k] = d.servis[k] || { ad: SERV_AD[k], kisi: [] }; });
+    Object.keys(d.servis).forEach(k => { d.servis[k].kisi = d.servis[k].kisi || []; }); d.guncelleme = d.guncelleme || [];
     d.siginak = d.siginak || []; d.protokol = d.protokol || []; d.sayfalar = d.sayfalar || []; d.basim = d.basim || {};
     d.sayfalar.forEach((p, i) => { if (!p.id) p.id = "s" + Date.now().toString(36) + i; });
     return d;
   }
   async function planYukle(zorla) {
-    if (S.sivil && !zorla) return true;
-    if (GOM && GOM.plan) { S.sivil = duzenle(JSON.parse(JSON.stringify(GOM.plan.veri || GOM.plan))); hepsiBasildi(); kaydet(); return true; }
+    const pk = PK(), pt = PT();
+    if (S[pk] && !zorla) return true;
+    const kur = v => { S[pk] = duzenle(JSON.parse(JSON.stringify(v))); const yeni = !!S[pk].ilk; if (yeni) ilkDoldur(S[pk]); else hepsiBasildi(); kaydet(); return true; };
+    if (GOM && GOM[pt.gom]) return kur(GOM[pt.gom].veri || GOM[pt.gom]);
     try {
-      const r = await fetch("sivil/plan.json", { cache: "no-store" });
+      const r = await fetch(pt.dosya, { cache: "no-store" });
       if (!r.ok) return false;
       const j = await r.json(); const v = j && (j.veri || j); if (!v || !v.sayfalar) return false;
-      S.sivil = duzenle(v); hepsiBasildi(); kaydet(); return true;
+      return kur(v);
     } catch (e) { return false; }
   }
   function planAl(j) {
-    const v = j && (j.veri || (j.durum && j.durum.sivil) || j);
-    if (!v || !Array.isArray(v.sayfalar)) { toast("Bu dosyada sivil savunma planı bulunamadı."); return; }
-    S.sivil = duzenle(JSON.parse(JSON.stringify(v))); if (!Object.keys(S.sivil.basim).length) hepsiBasildi(); kaydet(); ciz(); toast("Plan yüklendi: " + S.sivil.sayfalar.length + " sayfa.");
+    const pk = PK(), v = j && (j.veri || (j.durum && j.durum[pk]) || j);
+    if (!v || !Array.isArray(v.sayfalar) || (v.tur || "sivil") !== pk) { toast("Bu dosyada " + PT().ad.toLocaleLowerCase("tr-TR") + " bulunamadı."); return; }
+    S[pk] = duzenle(JSON.parse(JSON.stringify(v))); if (S[pk].ilk) ilkDoldur(S[pk]); if (!Object.keys(S[pk].basim).length) hepsiBasildi(); kaydet(); ciz(); toast("Plan yüklendi: " + S[pk].sayfalar.length + " sayfa.");
+  }
+  /* sabotaj planı ilk açılışta: okul bilgileri sivil savunma planından, gruplar İSG ve sivil savunma ekiplerinden */
+  function ilkDoldur(d) {
+    const s = S.sivil, G = S.gorev || {}, ilk = k => (G[k] && G[k].kisi || []).filter(x => x.ad);
+    if (s) { d.kurum = Object.assign({}, s.kurum || {}, d.kurum || {}); ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci", "ogrenci"].forEach(k => { if (d.sayilar[k] == null && s.sayilar && s.sayilar[k] != null) d.sayilar[k] = s.sayilar[k]; });
+      d.onay.forEach(o => { const so = (s.onay || []).find(x => /müdürü$/i.test(x.unvan || "") && AN(x.makam).slice(0, 4) === AN(o.makam).slice(0, 4)); if (so && !o.ad) o.ad = so.ad; }); }
+    const isv = ilk("isveren")[0], vk = ilk("vekil")[0];
+    if (isv && !d.kurum.mudurCep) d.kurum.mudurCep = isv.tel || "";
+    if (isv && !d.kurum.mudurAd) d.kurum.mudurAd = isv.ad;
+    if (d.servis.amir && !d.servis.amir.kisi.length && vk) d.servis.amir.kisi = [{ ad: vk.ad, gorev: "Koruma ve Güvenlik Amiri", unvan: vk.unvan || "Müdür Yardımcısı", tel: vk.tel || "" }];
+    const gAd = g => /yard/i.test(g || "") ? "Grup Başı Yrd." : /başkan/i.test(g || "") ? "Grup Başı" : "Üye";
+    if (d.servis.fiziki && !d.servis.fiziki.kisi.length) d.servis.fiziki.kisi = ilk("koruma").map(x => ({ ad: x.ad, gorev: gAd(x.gorev), unvan: x.unvan || "", tel: x.tel || "" }));
+    if (d.servis.teknik && !d.servis.teknik.kisi.length && s && s.servis && s.servis.teknik) d.servis.teknik.kisi = s.servis.teknik.kisi.filter(x => x.ad && !/öğrenci/i.test(x.gorev || "")).map((x, i) => ({ ad: x.ad, gorev: basMi(x.gorev) ? "Grup Başı" : "Üye", unvan: x.unvan || "", tel: "" }));
+    delete d.ilk;
   }
 
   /* ---------- işleme ---------- */
@@ -82,7 +105,15 @@
   }
   function deger(t) {
     const d = D(), K = d.kurum, a = t.split(":");
-    if (a[0] === "k") { if (a[1] === "ilceBuyuk") return TU(K.ilce); if (a[1] === "okulBuyuk") return TU(K.okul); if (a[1] === "ilBuyuk") return TU(K.il); return K[a[1]] || ""; }
+    if (a[0] === "k") { if (a[1] === "ilceBuyuk") return TU(K.ilce); if (a[1] === "okulBuyuk") return TU(K.okul); if (a[1] === "ilBuyuk") return TU(K.il);
+      if (a[1] === "mudurAd") return K.mudurAd || mudur().ad || "[[……]]"; if (a[1] === "tarih") return d.tarih || "[[…/…/20…]]"; if (a[1] === "mudurEv" || a[1] === "mudurCep") return K[a[1]] || "[[……]]"; return K[a[1]] || ""; }
+    if (a[0] === "say") {
+      if (a[1] === "grup") return String(((d.servis[a[2]] || {}).kisi || []).length);
+      const sy = d.sayilar, sn = k => parseInt(sy[k], 10) || 0;
+      if (a[1] === "personel") { const t = sy.erkek || sy.kadin ? sn("erkek") + sn("kadin") : ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci"].reduce((x, k) => x + sn(k), 0); return t ? String(t) : "[[……]]"; }
+      return sy[a[1]] != null && sy[a[1]] !== "" ? String(sy[a[1]]) : "[[……]]";
+    }
+    if (a[0] === "grup") { const x = ((d.servis[a[1]] || {}).kisi || [])[0]; return x ? x.ad + (x.unvan ? " (" + x.unvan + ")" : "") : "[[……]]"; }
     if (a[0] === "p") { const p = d.protokol[+a[1]] || {}; return p[a[2]] || ""; }
     if (a[0] === "yer" || a[0] === "saklama") return (d.servis[a[1]] || {})[a[0]] || "";
     if (a[0] === "kurulus") return kurulus(a[1]);
@@ -90,7 +121,7 @@
     if (a[0] === "donem") return d.donem || "";
     return null;
   }
-  const satirIci = s => E(s.replace(/\{\{([^}]+)\}\}/g, (m, t) => { const v = deger(t); return v == null ? m : v; })).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const satirIci = s => E(s.replace(/\{\{([^}]+)\}\}/g, (m, t) => { const v = deger(t); return v == null ? m : v; })).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[\[(.+?)\]\]/g, (m, x) => EKRAN ? '<mark class="svdog" title="Doğrulanması/doldurulması gereken bilgi">' + x + "</mark>" : x);
   const imzaKutu = (ad, unvan, ek, dis) => '<div class="svi"><div class="sva">' + (dis ? E(ad) : adH(ad)) + '</div><div>' + E(unvan) + "</div>" + (ek ? "<div>" + E(ek) + "</div>" : "") + "</div>";
   function mudur() { const d = D(); const k = d.komisyon.find(x => /başkan/i.test(x.gorev)) || d.komisyon[0] || d.onay[0] || {}; return k; }
   function tablo(rows, bas, cls) { return '<table class="' + (cls || "ct") + '">' + (bas ? "<thead><tr>" + bas.map(h => "<th>" + h + "</th>").join("") + "</tr></thead>" : "") + "<tbody>" + rows.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</tbody></table>"; }
@@ -98,7 +129,7 @@
     const d = D(), a = t.split(":");
     if (t === "kapak") {
       const K = d.kurum;
-      return '<div class="kapak"><div class="kb1">T.C.<br>' + E(TU(K.il)) + " VALİLİĞİ<br>" + E(TU(K.ilce)) + " KAYMAKAMLIĞI<br>" + E(K.okul) + " Müdürlüğü</div><div class=\"kb2\">SİVİL SAVUNMA PLANI</div><div class=\"kb3\">" + E(d.donem) + '</div><div class="kb4">' + E(TU(K.il)) + "</div></div>";
+      return '<div class="kapak"><div class="kb1">T.C.<br>' + E(TU(K.il)) + " VALİLİĞİ<br>" + E(TU(K.ilce)) + " KAYMAKAMLIĞI<br>" + E(K.okul) + " Müdürlüğü</div><div class=\"kb2\">" + E(PT().kapak) + "</div><div class=\"kb3\">" + E(d.donem) + '</div><div class="kb4">' + E(TU(K.il)) + "</div></div>";
     }
     if (t === "imza") { const m = mudur(); return '<div class="svz sag">' + (d.tarih ? '<div class="svdt">' + E(d.tarih) + "</div>" : "") + imzaKutu(m.ad, m.unvan) + "</div>"; }
     if (t === "imza:komisyon") return '<div class="svz izg">' + d.komisyon.map(k => imzaKutu(k.ad, k.unvan, k.gorev)).join("") + "</div>";
@@ -113,9 +144,23 @@
       return tablo([ks.map(k => E(s[k] || "-")).concat("<b>" + top + "</b>")], ["Müdür", "Müdür Yrd.", "Öğretmen", "Memur", "Hizmetli", "İşçi", "Öğrenci", "Toplam"]);
     }
     if (t === "tablo:servisler") {
-      let tb = 0, tp = 0; const R = SERV.map((k, i) => { const L = d.servis[k].kisi, b = L.filter(x => basMi(x.gorev)).length; tb += b; tp += L.length - b; return [String(i + 1), E(d.servis[k].ad), String(b), String(L.length - b), String(L.length)]; });
-      R.push(["", "<b>TOPLAM</b>", "<b>" + tb + "</b>", "<b>" + tp + "</b>", "<b>" + (tb + tp) + "</b>"]);
-      return tablo(R, ["S.No", "SERVİSİN ADI", "EKİP BAŞI / AMİR", "PERSONEL", "TOPLAM"]);
+      /* örnek plandaki biçim: ekip sayısı, servis amiri, amir yrd., takım amiri, ekip başı, ekip personeli, toplam */
+      const T = [0, 0, 0, 0, 0, 0, 0];
+      const R = SV().map(k => { const L = d.servis[k].kisi, g = x => String(x.gorev || "");
+        const am = L.filter(x => /amir/i.test(g(x)) && !/yrd|yard/i.test(g(x)) && !/takım/i.test(g(x))).length, ay = L.filter(x => /amir/i.test(g(x)) && /yrd|yard/i.test(g(x))).length, ta = L.filter(x => /takım/i.test(g(x))).length;
+        const eb = L.filter(x => /başı|başkan/i.test(g(x)) && !/yrd|yard/i.test(g(x))).length, ep = L.length - am - ay - ta - eb, es = Math.max(1, eb);
+        const v = [es, am, ay, ta, eb, ep, L.length]; v.forEach((x, i) => T[i] += x); return ["<b>" + E(d.servis[k].ad) + "</b>"].concat(v.map(x => x ? String(x) : "-")); });
+      R.push(["<b>TOPLAM</b>"].concat(T.map(x => "<b>" + x + "</b>")));
+      return tablo(R, ["SERVİSİN ADI", "EKİP SAYISI", "SERVİS AMİRİ", "SERVİS AMİRİ YRD.", "TAKIM AMİRİ", "EKİP BAŞI", "EKİP PERSONELİ", "TOPLAM PERSONEL SAYISI"]);
+    }
+    if (t === "tablo:guncelleme") {
+      const L = d.guncelleme.slice(-5), R = L.map(x => [E(x.tarih), adH(x.ad), E(x.gorev || "Okul Müdürü"), ""]);
+      while (R.length < 5) R.push(["……/……/………", "……………………………", "Okul Müdürü", ""]);
+      return tablo(R, ["GÜNCELLEME TARİHİ", "ADI SOYADI", "GÖREVİ", "İMZA"], "ct gnc");
+    }
+    if (a[0] === "tablo" && a[1] === "grup") {
+      const L = (d.servis[a[2]] || {}).kisi || [];
+      return L.length ? tablo(L.map((x, i) => [String(i + 1), adH(x.ad), E(x.unvan || ""), E(x.gorev || ""), E(x.tel || "")]), ["S.No", "ADI VE SOYADI", "UNVANI", "GRUPTAKİ GÖREVİ", "İŞ VE EV TELEFONU"]) : '<p class="bos">[Bu gruba henüz kimse yazılmadı]</p>';
     }
     if (t === "liste:kontrol") return d.servis.kontrol.kisi.map((x, i) => "<p>" + "abcdefghijklmnoprstuvyz"[i] + ") <b>" + E(x.gorev) + ":</b> " + adH(x.ad, x.gorev) + "</p>").join("");
     if (a[0] === "tablo" && a[1] === "personel") {
@@ -177,7 +222,7 @@
     ".svk table input{width:100%;min-width:90px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:inherit;font-size:13.5px;background:var(--surface)}.svk h3{margin:18px 0 6px;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.svk h3 .sp{flex:1}" +
     ".svk .yer{font-size:12.5px;color:var(--muted);margin:0 0 6px}.svk .yer button{border:0;background:none;color:var(--info,#2563A8);cursor:pointer;text-decoration:underline;padding:0 3px;font:inherit}.svtas{color:var(--err);font-weight:700}" +
     ".sved textarea{width:100%;min-height:52vh;font:13px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;box-sizing:border-box}.svipu{font-size:12.5px;color:var(--muted);line-height:1.5}.svipu code{background:var(--surface2);padding:0 3px;border-radius:3px}" +
-    ".ss .svyok{background:#FFE08A;box-shadow:0 0 0 1px #D97706;color:#7A2E00;border-radius:2px}.svyokI{background:#FFF3C4!important;border-color:#D97706!important}.svrozet{display:inline-block;font-size:11.5px;font-weight:700;color:#7A2E00;background:#FFE08A;border-radius:10px;padding:1px 8px;margin-left:6px;white-space:nowrap}.svuyari{border:1px solid #D97706;background:#FFF8E1;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:#3d2a00}.svuyari button{margin:3px 4px 0 0}.svl .uy{color:#B45309;font-weight:700}.svyan{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}@media(max-width:1100px){.svyan{grid-template-columns:1fr}}.svyanI{min-width:0}.svyanA{position:sticky;top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}.gdb{margin:0 0 4px;font-size:16px}.gdf{display:flex;flex-wrap:wrap;gap:4px}.gdf button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:2px 8px;cursor:pointer;color:var(--ink)}.gdf button[aria-pressed=true]{background:var(--ink);color:var(--paper,#fff);border-color:var(--ink)}.gdt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}.gdl{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:120px;border-top:1px solid var(--line)}.gdl>li{border-bottom:1px solid var(--line)}.gdl>li>button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:6px 2px;cursor:pointer;font:inherit;font-size:13.5px;text-align:left;color:var(--ink)}.gdl>li.ac>button{font-weight:700}.gdn{min-width:24px;height:22px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}.gdn.c0{background:#FBD5D5;color:#8A1C1C}.gdn.c1{background:#DCF2E3;color:#1D5E33}.gdn.c3{background:#FFE7B3;color:#7A4A00}.gda{flex:1}.gda.svyok{background:#FFE08A;color:#7A2E00;border-radius:3px;padding:0 3px}.gdk{font-size:11.5px;color:var(--muted);white-space:nowrap}.gdd{font-size:12.5px;padding:0 4px 8px 34px}.gdd ul{margin:2px 0 6px;padding-left:16px}.svaday{margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.svaday div{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.svaday small{color:var(--muted);font-weight:400}.svdeg li{margin:3px 0}.svfark ins{background:var(--ok-soft);text-decoration:none}.svfark del{background:var(--err-soft)}";
+    ".ss .svyok{background:#FFE08A;box-shadow:0 0 0 1px #D97706;color:#7A2E00;border-radius:2px}.svyokI{background:#FFF3C4!important;border-color:#D97706!important}.svrozet{display:inline-block;font-size:11.5px;font-weight:700;color:#7A2E00;background:#FFE08A;border-radius:10px;padding:1px 8px;margin-left:6px;white-space:nowrap}.svuyari{border:1px solid #D97706;background:#FFF8E1;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:#3d2a00}.svuyari button{margin:3px 4px 0 0}.svl .uy{color:#B45309;font-weight:700}.svyan{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}@media(max-width:1100px){.svyan{grid-template-columns:1fr}}.svyanI{min-width:0}.svyanA{position:sticky;top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}.gdb{margin:0 0 4px;font-size:16px}.gdf{display:flex;flex-wrap:wrap;gap:4px}.gdf button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:2px 8px;cursor:pointer;color:var(--ink)}.gdf button[aria-pressed=true]{background:var(--ink);color:var(--paper,#fff);border-color:var(--ink)}.gdt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}.gdl{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:120px;border-top:1px solid var(--line)}.gdl>li{border-bottom:1px solid var(--line)}.gdl>li>button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:6px 2px;cursor:pointer;font:inherit;font-size:13.5px;text-align:left;color:var(--ink)}.gdl>li.ac>button{font-weight:700}.gdn{min-width:24px;height:22px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}.gdn.c0{background:#FBD5D5;color:#8A1C1C}.gdn.c1{background:#DCF2E3;color:#1D5E33}.gdn.c3{background:#FFE7B3;color:#7A4A00}.gda{flex:1}.gda.svyok{background:#FFE08A;color:#7A2E00;border-radius:3px;padding:0 3px}.gdk{font-size:11.5px;color:var(--muted);white-space:nowrap}.gdd{font-size:12.5px;padding:0 4px 8px 34px}.gdd ul{margin:2px 0 6px;padding-left:16px}.svaday{margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.svaday div{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.svaday small{color:var(--muted);font-weight:400}.ss mark.svdog{background:#FFD8A8;box-shadow:0 0 0 1px #E8590C;color:#5c2400;border-radius:2px}.ss table.gnc td{height:9mm}.svdn{border-left:4px solid;border-radius:6px;padding:8px 10px;margin:0 0 8px}.svdnB{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.svdnU{margin:0 0 10px}.svdnU .svdn{margin-bottom:6px}.svdeg li{margin:3px 0}.svfark ins{background:var(--ok-soft);text-decoration:none}.svfark del{background:var(--err-soft)}";
   function cssEkle() { if (document.getElementById("svCss")) return; const st = document.createElement("style"); st.id = "svCss"; st.textContent = SCSS + ON_CSS; document.head.appendChild(st); }
 
   /* sayfaya sığdırma: içerik taşarsa yazı boyutunu küçült */
@@ -207,23 +252,23 @@
   async function excelVer() {
     const d = D(), R = [["Grup", "S.No", "Adı soyadı", "Görevi", "Unvanı", "Doğum tarihi / yeri", "Ev adresi"]];
     d.komisyon.forEach((x, i) => R.push(["Sivil savunma komisyonu", i + 1, x.ad, x.gorev, x.unvan, x.dyy, ""]));
-    SERV.forEach(k => d.servis[k].kisi.forEach((x, i) => R.push([d.servis[k].ad, i + 1, x.ad, x.gorev, x.unvan || "", x.dogum, x.adres])));
+    SV().forEach(k => d.servis[k].kisi.forEach((x, i) => R.push([d.servis[k].ad, i + 1, x.ad, x.gorev, x.unvan || "", x.dogum, x.adres])));
     d.siginak.forEach((x, i) => R.push(["Sığınak amirleri", i + 1, x.ad, x.gorev, "", x.dogum, x.adres]));
     d.onay.forEach((x, i) => R.push(["Onay makamları", i + 1, x.ad, x.makam, x.unvan, "", ""]));
     d.protokol.forEach((x, i) => R.push(["Protokol (komşu kurum)", i + 1, x.mudur, x.kurum + " Müdürü", "", "", x.tel]));
     if (window.XLSX) {
       const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(R); ws["!cols"] = [28, 6, 24, 22, 22, 18, 44].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, "Sivil savunma");
-      if (await dosyaKaydet("Sivil_Savunma_Gorevlileri.xlsx", new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) toast("Excel indirildi.");
+      if (await dosyaKaydet(PT().dad + "_Gorevlileri.xlsx", new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) toast("Excel indirildi.");
     } else {
       const csv = "\ufeff" + R.map(r => r.map(c => '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"').join(";")).join("\r\n");
-      if (await dosyaKaydet("Sivil_Savunma_Gorevlileri.csv", csv, "text/csv")) toast("Excel aracı yüklenemedi; CSV indirildi (Excel açar).");
+      if (await dosyaKaydet(PT().dad + "_Gorevlileri.csv", csv, "text/csv")) toast("Excel aracı yüklenemedi; CSV indirildi (Excel açar).");
     }
   }
   function gorevliBelge() {
     const d = D(); let h = "";
     const grup = (b, bas, rows) => { if (rows.length) h += '<p class="h2">' + E(b) + "</p>" + tablo(rows, bas); };
     grup("SİVİL SAVUNMA KOMİSYONU", ["GÖREVİ", "ADI SOYADI", "UNVANI", "DOĞUM YERİ VE TARİHİ"], d.komisyon.map(k => [E(k.gorev), E(k.ad), E(k.unvan), E(k.dyy)]));
-    SERV.forEach(k => grup(TU(d.servis[k].ad), ["S.No", "ADI SOYADI", "GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ"], d.servis[k].kisi.map((x, i) => [String(i + 1), E(x.ad), E(x.gorev), E(x.dogum), E(x.adres)])));
+    SV().forEach(k => grup(TU(d.servis[k].ad), ["S.No", "ADI SOYADI", "GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ"], d.servis[k].kisi.map((x, i) => [String(i + 1), E(x.ad), E(x.gorev), E(x.dogum), E(x.adres)])));
     grup("SIĞINAK AMİRLERİ", ["S.No", "ADI SOYADI", "GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ"], d.siginak.map((x, i) => [String(i + 1), E(x.ad), E(x.gorev), E(x.dogum), E(x.adres)]));
     return '<section class="sy ss" style="height:auto;overflow:visible;--fs:10pt"><p class="h1">SİVİL SAVUNMA PLANI GÖREVLİ LİSTESİ (' + E(d.donem) + ")</p>" + h + "</section>";
   }
@@ -244,8 +289,8 @@
     const liste = tek ? sec([SU.sid]) : deg ? degisenler() : d.sayfalar.map((p, i) => ({ p, i }));
     if (!liste.length) return toast("Sayfa yok.");
     toast("HTML hazırlanıyor…");
-    const ad = tek ? "Sivil_Savunma_Sayfa_" + (liste[0].i + 1) : deg ? "Sivil_Savunma_Degisen_Sayfalar" : "Sivil_Savunma_Plani_" + (d.donem || "");
-    const h = await htmlOlustur(liste, (d.kurum.okul || "") + " Sivil Savunma Planı " + (d.donem || ""));
+    const ad = tek ? PT().dad + "_Sayfa_" + (liste[0].i + 1) : deg ? PT().dad + "_Degisen_Sayfalar" : PT().dad + "_Plani_" + (d.donem || "");
+    const h = await htmlOlustur(liste, (d.kurum.okul || "") + " " + PT().ad + " " + (d.donem || ""));
     if (await dosyaKaydet(ad + ".html", h, "text/html")) toast("HTML dosyası indirildi (GİZLİ – paylaşmayın).");
   }
 
@@ -263,15 +308,91 @@
   }
 
   /* ---------- görünümler ---------- */
+
+  /* ---------- kontrol listesi: örnek plana ve güncel verilere göre uygunluk denetimi ---------- */
+  const trTarih = t => { const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec(String(t || "")); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
+  const bugunTr = () => { const d = new Date(); return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); };
+  function persSayilar() {
+    if (!SU.pers || !SU.pers.size) return null;
+    const c = { mudur: 0, mdy: 0, ogretmen: 0, memur: 0, hizmetli: 0, isci: 0, erkek: 0, kadin: 0 };
+    SU.pers.forEach(v => { if (v.ayr) return; const p = v.p, g = String(p.gorev || "").toLocaleLowerCase("tr-TR"), st = p.statu || "";
+      if (/müdür/.test(g) && /yard|başyard/.test(g)) c.mdy++; else if (/müdür/.test(g)) c.mudur++;
+      else if (/hizmet|yardımcı personel|temizlik|yarcımcı/.test(g)) c.hizmetli++; else if (st === "ogretmen") c.ogretmen++; else if (st === "isci" || st === "gecici") c.isci++; else c.memur++;
+      if (p.cins === "E") c.erkek++; if (p.cins === "K") c.kadin++; });
+    return c;
+  }
+  const satirlar2 = (rx, pages) => { const R = []; (pages || D().sayfalar).forEach(p => p.metin.split("\n").forEach((l, j) => { if (rx.test(l)) R.push({ p, j, l }); })); return R; };
+  const DUZ = {
+    itfaiye110: () => { let n = 0; D().sayfalar.forEach(p => { const y = p.metin.replace(/(Şehir [İi]tfaiyesine \()110( numaraya\))/g, "$1112$2").replace(/110 nolu Şehir İtfaiyesine/g, "112 Acil Çağrı Merkezine").replace(/\|(1\. İtfaiye\|: )110 \(112\)/g, "|$1112"); if (y !== p.metin) { p.metin = y; n++; } }); return n; },
+    notSil: () => { let n = 0; D().sayfalar.forEach(p => { const y = p.metin.split("\n").filter(l => !/^\s*\(NOT[:\s]/i.test(l)).join("\n"); if (y !== p.metin) { p.metin = y; n++; } }); return n; },
+    gazDepo: () => { let n = 0; D().sayfalar.forEach(p => { const y = p.metin.replace(/Doğal gaz deposunda/g, "Doğal gaz kazan dairesinde").replace(/Doğal gaz deposu/g, "Doğal gaz kazan dairesi").replace(/Yakıt deposunun giriş kısmına/g, "Kazan dairesinin giriş kısmına"); if (y !== p.metin) { p.metin = y; n++; } }); return n; },
+    lojman: () => { let n = 0; D().sayfalar.forEach(p => { const y = p.metin.replace(/personele ve lojmanlarda oturanlara/g, "personele ve pansiyonda kalan öğrencilere"); if (y !== p.metin) { p.metin = y; n++; } }); return n; },
+    guncTablo: () => { const d = D(), p = d.sayfalar.find(x => /\{\{tablo:onay\}\}/.test(x.metin)); if (!p) return 0; p.metin = p.metin.replace("{{tablo:onay}}", "{{tablo:onay}}\n(Bu Onay Sayfası 3 nüsha olarak hazırlanacaktır.)\n(Plan üzerinde her yıl " + PT().ayAd + " ayında yapılan güncellemeler kurum müdürü tarafından imzalanacaktır.)\n{{tablo:guncelleme}}"); return 1; },
+    guncEkle: () => { const m = mudur(); D().guncelleme.push({ tarih: bugunTr(), ad: (D().kurum.mudurAd || m.ad || ""), gorev: "Okul Müdürü" }); return 1; },
+    sayilar: () => { const c = persSayilar(), d = D(); if (!c) return 0; ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci"].forEach(k => d.sayilar[k] = String(c[k] || "-")); if (SU.ogr && SU.ogr.size) d.sayilar.ogrenci = String(SU.ogr.size); if (c.erkek + c.kadin) { d.sayilar.erkek = String(c.erkek); d.sayilar.kadin = String(c.kadin); } return 1; }
+  };
+  function denetimler() {
+    const d = D(), I = [], ek = (sev, baslik, aciklama, ids, fix, fixAd) => I.push({ sev, baslik, aciklama, ids: [...new Set(ids || [])], fix, fixAd });
+    const T = d.sayfalar.map(p => p.metin).join("\n"), yil = new Date().getFullYear();
+    // plan dönemi
+    const dn = /(\d{4})\s*[-–]\s*(\d{4})/.exec(d.donem || ""); if (dn) { if (yil > +dn[2]) ek("hata", "Plan döneminin süresi dolmuş (" + d.donem + ")", "Yeni dönem için plan güncellenmeli ve onaya sunulmalı.", []); else if (yil === +dn[2]) ek("uyari", "Plan döneminin son yılı (" + d.donem + ")", "Yıl içinde yeni dönem planı hazırlanmalı.", []); }
+    // yıllık güncelleme
+    if (!/\{\{tablo:guncelleme\}\}/.test(T)) ek("uyari", "Onay sayfasında yıllık güncelleme tablosu yok", "Örnek planda onay tablosunun altında \"3 nüsha\" notu ve her yıl " + PT().ayAd + " ayında müdürce imzalanan güncelleme tablosu bulunuyor.", d.sayfalar.filter(p => /\{\{tablo:onay\}\}/.test(p.metin)).map(p => p.id), "guncTablo", "Onay sayfasına ekle");
+    else { const bas = new Date(new Date().getMonth() >= PT().ay ? yil : yil - 1, PT().ay, 1), son = d.guncelleme.map(x => trTarih(x.tarih)).filter(Boolean).sort((a, b) => b - a)[0];
+      if (!son || son < bas) ek("uyari", "Bu yılın (" + PT().ayAd + " " + bas.getFullYear() + ") güncellemesi işlenmemiş", "Plan gözden geçirildikten sonra güncelleme tablosuna bugünün tarihi ve müdürün adı yazılır; onay sayfası yeniden yazdırılıp imzalanır.", d.sayfalar.filter(p => /\{\{tablo:guncelleme\}\}/.test(p.metin)).map(p => p.id), "guncEkle", "Bugünün güncellemesini işle"); }
+    if (d.onay.some(o => !o.tarih)) ek("bilgi", "Onay tarihleri boş", "Onay makamları imzaladıktan sonra tarihleri Ekipler ve görevliler → Onay makamları bölümüne yazın.", d.sayfalar.filter(p => /\{\{tablo:onay\}\}/.test(p.metin)).map(p => p.id));
+    // doğrulanacak bilgiler
+    const dg = satirlar2(/\[\[/); const dgS = d.sayfalar.filter(p => /\[\[/.test(p.metin) || (/\{\{(k:(mudurEv|mudurCep|tarih|mudurAd)|say:|grup:)/.test(p.metin) && (EKRAN = true, (() => { try { return govdeHtml(p.metin).includes("svdog"); } finally { EKRAN = false; } })())));
+    if (dgS.length) ek("uyari", "Doldurulması/doğrulanması gereken bilgiler", "Sayfalarda sarı-turuncu işaretli yerleri okulunuza göre doldurun ya da doğrulayın (işaret çıktıda görünmez). Düzeltmek için sayfayı açıp Düzenle'ye basın veya Kurum ve plan bilgilerini doldurun.", dgS.map(p => p.id));
+    // şablon artıkları ve eski bilgiler
+    const nt = satirlar2(/^\s*\(NOT[:\s]/i); if (nt.length) ek("hata", "Şablondan kalmış açıklama notları", "\"(NOT: …)\" ile başlayan satırlar örnek plandaki yönlendirmelerdir, plandan çıkarılmalı: " + nt.map(x => "“" + x.l.slice(0, 60) + "…”").join(" "), nt.map(x => x.p.id), "notSil", "Bu notları sil");
+    const it = satirlar2(/(İtfaiye|itfaiye)[^|]*\b110\b|\b110\b[^|]*(İtfaiye|itfaiye)/); if (it.length) ek("hata", "İtfaiye numarası 110 olarak yazılmış", "Acil çağrılar 112 tek numarada birleştirildi; talimatlarda 112 yazılmalı.", it.map(x => x.p.id), "itfaiye110", "112 olarak düzelt");
+    const gz = satirlar2(/Doğal gaz deposu|Yakıt deposunun giriş/); if (gz.length) ek("uyari", "\"Doğal gaz deposu\" ifadesi", "Doğal gazda depo olmaz; kazan dairesi olarak düzeltilmeli.", gz.map(x => x.p.id), "gazDepo", "Kazan dairesi olarak düzelt");
+    const lj = satirlar2(/lojman/i).filter(x => !/lojman bulunmamaktadır/i.test(x.l)); if (lj.length) ek("uyari", "Lojman ifadesi", "Okulda lojman yoksa \"pansiyonda kalan öğrencilere\" olarak değiştirilmeli.", lj.map(x => x.p.id), "lojman", "Pansiyon olarak düzelt");
+    if (PK() === "sivil") {
+      const jv = satirlar2(/jeneratör[^.]*bulunmaktadır|1 adet jeneratör/i), jy = satirlar2(/jeneratör temin|jeneratör yok/i); if (jv.length && jy.length) ek("uyari", "Jeneratör bilgisi çelişkili", "Bir sayfada jeneratör var, diğerinde temin edilmeli yazıyor. Müessese çevre krokisinde (EK-2) jeneratör J harfiyle gösterildiğinden \"temin edilmelidir\" ifadeleri düzeltilmeli.", jv.concat(jy).map(x => x.p.id));
+      const k2 = satirlar2(/iki katlı/i), bd = satirlar2(/Bodrum/); if (k2.length && bd.length) ek("uyari", "Kat sayısı çelişkili", "Bir sayfada bina \"iki katlı\", başka sayfada \"bodrum, zemin, 1. ve 2. kat\" yazıyor. Kroki (EK-1) ile uyumlu olacak şekilde düzeltilmeli.", k2.concat(bd).map(x => x.p.id));
+      const sg = satirlar2(/Sığınak Yeri\s+\d+\s*kişi/i); if (sg.length) { const kap = [...sg[0].l.matchAll(/Sığınak Yeri\s+(\d+)\s*kişi/gi)].reduce((a, m) => a + +m[1], 0), sy = d.sayilar, top = ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci", "ogrenci"].reduce((a, k) => a + (parseInt(sy[k], 10) || 0), 0); if (kap && top && kap < top) ek("hata", "Sığınma yeri kapasitesi yetersiz", "Toplam kapasite " + kap + " kişi, okul mevcudu " + top + " kişi.", sg.map(x => x.p.id)); }
+      const top = ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci", "ogrenci"].reduce((a, k) => a + (parseInt(d.sayilar[k], 10) || 0), 0), n3 = satirlar2(/399 kişiye kadar/); if (n3.length && top > 399) ek("uyari", "Servis tablosu notu okul mevcuduyla uyuşmuyor", "Not 399 kişiye kadar olan okullar için; mevcut " + top + " kişi. Örnek planda 400–599 kişilik okullar için daha kalabalık servisler öngörülüyor.", n3.map(x => x.p.id));
+      SV().forEach(k => { const L = d.servis[k].kisi; if (!L.some(x => basMi(x.gorev))) ek("hata", d.servis[k].ad + ": ekip başı/amir yok", "Her serviste bir ekip başı (kontrol merkezinde servis amiri) bulunmalı.", sayfalarda(grupRx(k)).map(o => o.p.id)); });
+      const kb = d.komisyon.find(x => /başkan/i.test(x.gorev)), isv = S.gorev && S.gorev.isveren && S.gorev.isveren.kisi && S.gorev.isveren.kisi[0]; if (kb && isv && AN(kb.ad) !== AN(isv.ad)) ek("uyari", "Komisyon başkanı ile İSG işvereni farklı", "Komisyon başkanı: " + kb.ad + " · İSG işvereni (okul müdürü): " + isv.ad + ". Okul müdürü değiştiyse Kişi değiştir ile güncelleyin.", sayfalarda(grupRx("komisyon")).map(o => o.p.id));
+    }
+    if (PK() === "sabotaj") {
+      const f = (d.servis.fiziki || { kisi: [] }).kisi.length, t = (d.servis.teknik || { kisi: [] }).kisi.length; if (f + t < 7) ek("hata", "Koruma grupları en az 7 kişi olmalı", "Fiziki koruma (" + f + ") ve teknik koruma (" + t + ") grupları birlikte en az 7 kişiden oluşmalı.", sayfalarda(/\{\{tablo:grup:/).map(o => o.p.id));
+      if (!(d.servis.amir && d.servis.amir.kisi.length)) ek("hata", "Koruma ve güvenlik amiri belirlenmemiş", "Genellikle bir müdür yardımcısı görevlendirilir (Ekipler ve görevliler bölümünden).", sayfalarda(/\{\{grup:amir\}\}/).map(o => o.p.id));
+    }
+    // kişiler ve sayılar
+    if (SU.pers && SU.pers.size) { const L = yabancilar().filter(x => x.du !== "ogryok"), O = yabancilar().filter(x => x.du === "ogryok"), us = uyariSayfalari();
+      if (L.length) ek("uyari", L.length + " kişi personel listesinde yok / ayrılmış", L.map(x => x.ad).join(", "), [...us]);
+      if (O.length) ek("uyari", O.length + " öğrenci güncel öğrenci listesinde yok", "Mezun ya da ayrılmış olabilirler. \"Eskimiş öğrencileri yenile\" ile 10. sınıf ve yurtta kalanlardan yenilerini yerleştirebilirsiniz.", [...us]);
+      const c = persSayilar(); if (c && d.sayilar && (d.sayilar.ogretmen != null || PK() === "sabotaj")) { const fark = ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci"].filter(k => (parseInt(d.sayilar[k], 10) || 0) !== c[k]); const og = SU.ogr && SU.ogr.size && (parseInt(d.sayilar.ogrenci, 10) || 0) !== SU.ogr.size;
+        if (fark.length || og) ek("uyari", "Personel/öğrenci sayıları güncel değil", "Planda: " + fark.map(k => k + " " + (d.sayilar[k] || "-")).join(", ") + (og ? ", öğrenci " + (d.sayilar.ogrenci || "-") : "") + " · Sistemde: " + fark.map(k => k + " " + c[k]).join(", ") + (og ? ", öğrenci " + SU.ogr.size : "") + ".", sayfalarda(/\{\{(tablo:sayilar|say:)/).map(o => o.p.id), "sayilar", "Sayıları sistemden güncelle"); } }
+    return I;
+  }
+  const SEV = { hata: ["Düzeltilmeli", "#B42318", "#FDECEA"], uyari: ["Kontrol edin", "#B45309", "#FFF4DE"], bilgi: ["Bilgi", "#1F5FA8", "#E8F1FB"] };
+  function denetimSayfa() { const M = new Map(); (SU.den || []).forEach((x, i) => x.ids.forEach(id => { if (!M.has(id)) M.set(id, []); M.get(id).push(i); })); return M; }
+  function denetimKart(x, i, kisa) {
+    const sv = SEV[x.sev], d = D();
+    return '<div class="svdn" style="border-left-color:' + sv[1] + ";background:" + sv[2] + '"><div><b style="color:' + sv[1] + '">' + sv[0] + "</b> · <b>" + E(x.baslik) + "</b></div>" + (kisa ? "" : '<div class="svipu" style="color:inherit">' + E(x.aciklama) + "</div>") +
+      '<div class="svdnB">' + (kisa ? "" : x.ids.map(id => { const j = d.sayfalar.findIndex(p => p.id === id); return j < 0 ? "" : '<button class="btn sm" data-sv="git" data-id="' + id + '">' + (j + 1) + ". s." + "</button>"; }).join("")) + (x.fix ? '<button class="btn sm pri" data-sv="dnDuz" data-i="' + i + '">' + E(x.fixAd) + "</button>" : "") + "</div></div>";
+  }
+  function vDenetim() {
+    const L = SU.den || [], say = k => L.filter(x => x.sev === k).length;
+    let h = '<div class="toolbar"><span class="say">Plan, <b>örnek ' + (PK() === "sabotaj" ? "sabotajlara karşı koruma planı" : "sivil savunma planı") + "</b> ve sistemdeki güncel personel, öğrenci ve İSG bilgileriyle karşılaştırıldı: " + say("hata") + " düzeltilmesi gereken, " + say("uyari") + " kontrol edilmesi gereken, " + say("bilgi") + " bilgi.</span>" +
+      '<button class="btn sm" data-sv="dnYaz" data-h="1">Yazdır</button><button class="btn sm" data-sv="dnYaz">PDF indir</button><button class="btn sm" data-sv="dnXls">Excel indir</button></div>';
+    if (!L.length) return h + '<section class="panel"><p>Kontrol edilecek bir şey bulunmadı.</p></section>';
+    return h + '<section class="panel">' + L.map((x, i) => denetimKart(x, i)).join("") + "</section>";
+  }
+  function denetimTablo() { const d = D(); return (SU.den || []).map((x, i) => [i + 1, SEV[x.sev][0], x.baslik, x.aciklama, x.ids.map(id => d.sayfalar.findIndex(p => p.id === id) + 1).filter(n => n > 0).join(", ")]); }
   function ustBar() {
     const n = degisenler().length;
     const b = (k, t) => '<button class="btn sm" data-sv="alt" data-k="' + k + '" aria-pressed="' + (SU.alt === k) + '">' + t + "</button>";
-    return '<div class="svt">' + b("sayfa", "Plan sayfaları") + b("ekip", "Ekipler ve görevliler") + b("kurum", "Kurum ve plan bilgileri") + b("degisen", "Değişen sayfalar" + (n ? " (" + n + ")" : "")) + "</div>";
+    return '<div class="svt">' + b("sayfa", "Plan sayfaları") + b("ekip", "Ekipler ve görevliler") + b("kurum", "Kurum ve plan bilgileri") + b("degisen", "Değişen sayfalar" + (n ? " (" + n + ")" : "")) + b("denetim", "Kontrol listesi" + ((SU.den || []).filter(x => x.sev !== "bilgi").length ? " (" + (SU.den || []).filter(x => x.sev !== "bilgi").length + ")" : "")) + "</div>";
   }
   function yabancilar() {
     const d = D(), M = new Map();
     const ek = (x, yer) => { const du = persDurum(x.ad, x.gorev); if (!du) return; const k = AN(x.ad); if (!M.has(k)) M.set(k, { ad: x.ad, du, yer: [] }); M.get(k).yer.push(yer); };
-    d.komisyon.forEach(x => ek(x, "Komisyon")); SERV.forEach(k => d.servis[k].kisi.forEach(x => ek(x, SERV_AD[k]))); d.siginak.forEach(x => ek(x, "Sığınak"));
+    d.komisyon.forEach(x => ek(x, "Komisyon")); SV().forEach(k => d.servis[k].kisi.forEach(x => ek(x, d.servis[k].ad))); d.siginak.forEach(x => ek(x, "Sığınak"));
     ["sondurme", "kurtarma", "ilkyardim", "koruma"].forEach(k => ((S.gorev && S.gorev[k] && S.gorev[k].kisi) || []).forEach(x => ek(x, "İSG " + ISG_AD[k] + " ekibi")));
     return [...M.values()];
   }
@@ -298,11 +419,11 @@
     const d = D(), L = d.sayfalar, ara = NR(SU.ara);
     if (!L.find(p => p.id === SU.sid)) SU.sid = (L[0] || {}).id || "";
     const i = L.findIndex(p => p.id === SU.sid), p = L[i], deg = new Set(degisenler().map(o => o.p.id));
-    const uyS = uyariSayfalari();
+    const uyS = uyariSayfalari(), dnS = denetimSayfa();
     const liste = L.map((x, j) => ({ x, j })).filter(o => !ara || NR(o.x.baslik + " " + o.x.ek + " " + o.x.metin).includes(ara))
-      .map(o => '<button data-sv="git" data-id="' + o.x.id + '" aria-current="' + (o.x.id === SU.sid) + '"><span class="n">' + (o.j + 1) + "</span><span>" + E(o.x.baslik) + "</span>" + (uyS.has(o.x.id) ? '<span class="uy" title="Personel listesinde olmayan isim var">!</span>' : "") + (deg.has(o.x.id) ? '<span class="dg" title="Son basımdan sonra değişti">●</span>' : "") + "</button>").join("");
+      .map(o => '<button data-sv="git" data-id="' + o.x.id + '" aria-current="' + (o.x.id === SU.sid) + '"><span class="n">' + (o.j + 1) + "</span><span>" + E(o.x.baslik) + "</span>" + (dnS.has(o.x.id) ? '<span class="uy" title="Kontrol listesinde bu sayfayla ilgili madde var">⚠</span>' : uyS.has(o.x.id) ? '<span class="uy" title="Personel listesinde olmayan isim var">!</span>' : "") + (deg.has(o.x.id) ? '<span class="dg" title="Son basımdan sonra değişti">●</span>' : "") + "</button>").join("");
     let on = "";
-    if (p) { EKRAN = true; let r; try { r = sigdir(p, i); } finally { EKRAN = false; } on = (r.tas ? '<p class="svtas">Bu sayfa A4\'e sığmıyor; metni kısaltın ya da sayfayı ikiye bölün.</p>' : "") + '<div id="svOlc"><section class="sy ss" style="--fs:' + r.fs + 'pt">' + r.html + "</section></div>"; }
+    if (p) { EKRAN = true; let r; try { r = sigdir(p, i); } finally { EKRAN = false; } on = (dnS.has(p.id) ? '<div class="svdnU">' + dnS.get(p.id).map(j => denetimKart(SU.den[j], j, true)).join("") + '<button class="btn sm" data-sv="alt" data-k="denetim">Kontrol listesinin tamamı</button></div>' : "") + (r.tas ? '<p class="svtas">Bu sayfa A4\'e sığmıyor; metni kısaltın ya da sayfayı ikiye bölün.</p>' : "") + '<div id="svOlc"><section class="sy ss" style="--fs:' + r.fs + 'pt">' + r.html + "</section></div>"; }
     return uyariKutu() + '<div class="toolbar"><input type="search" id="svAra" placeholder="Sayfalarda ara (ör. itfaiye, EK-16, sığınak)" value="' + E(SU.ara) + '" style="flex:1;min-width:200px">' +
       '<button class="btn sm" data-sv="tumYaz" data-h="1">Tüm planı yazdır</button><button class="btn sm" data-sv="tumYaz">Tüm planı PDF</button><button class="btn sm" data-sv="htmlVer">HTML indir</button><button class="btn sm" data-sv="excel">Excel indir</button></div>' +
       '<div class="svd"><div class="svl">' + (liste || '<p style="padding:10px">Eşleşen sayfa yok.</p>') + "</div><div>" +
@@ -313,7 +434,7 @@
     const kont = g !== "onay" && g !== "protokol"; SU.gh = null;
     return L.map((x, n) => { const du = kont ? persDurum(x.ad, x.gorev) : ""; return "<tr>" + alan.map(a => '<td><input data-svf="' + g + "|" + n + "|" + a[0] + '" value="' + E(x[a[0]]) + '"' + (a[0] === "ad" ? ' list="' + (ogrMu(x.gorev) ? "svOgrDl" : "kisiDl") + '"' + (du ? ' class="svyokI" title="' + DURUM_AD[du] + '"' : "") : "") + ' aria-label="' + a[1] + '"></td>').join("") + '<td style="white-space:nowrap">' + (kont && x.ad ? gorevRozet(x.ad) : "") + ((x.ad || x.mudur) ? '<button class="btn sm' + (du ? " pri" : "") + '" data-sv="kisiDeg" data-ad="' + E(x.ad || x.mudur) + '" title="' + (du ? DURUM_AD[du] + " – " : "") + 'Yerine başka birini koy; yeni kişinin bilgileri kendiliğinden gelir">Değiştir</button> ' : "") + '<button class="btn sm dng" data-sv="satSil" data-g="' + g + '" data-n="' + n + '" aria-label="Satırı sil">Sil</button></td></tr>'; }).join("");
   }
-  function gorevRozet(ad) { if (!SU.gh) SU.gh = gorevHarita(); const g = SU.gh.get(AN(ad)); const n = g ? g.isg.length + g.sivil.length : 0; return '<span class="svrozet" style="background:' + (n >= 3 ? "#FBD5D5;color:#7A1F1F" : "#E6EEF7;color:#1F3A5F") + '" title="' + E(g ? g.isg.concat(g.sivil).join("\n") : "") + '">' + n + " görev</span> "; }
+  function gorevRozet(ad) { if (!SU.gh) SU.gh = gorevHarita(); const g = SU.gh.get(AN(ad)); const n = g ? g.isg.length + g.sivil.length + g.sabotaj.length : 0; return '<span class="svrozet" style="background:' + (n >= 3 ? "#FBD5D5;color:#7A1F1F" : "#E6EEF7;color:#1F3A5F") + '" title="' + E(g ? g.isg.concat(g.sivil, g.sabotaj).join("\n") : "") + '">' + n + " görev</span> "; }
   function ogrDl() { if (!SU.ogr || !SU.ogr.size) return ""; return '<datalist id="svOgrDl">' + [...SU.ogr.values()].sort((a, b) => a.ad.localeCompare(b.ad, "tr")).map(o => '<option value="' + E(o.ad) + '">' + E(o.sinif) + "</option>").join("") + "</datalist>"; }
   function grupTab(g, baslik, L, alan, ek) {
     return '<h3>' + E(baslik) + ' <span class="sp"></span>' + (ek || "") + '<button class="btn sm" data-sv="satEkle" data-g="' + g + '">+ Kişi ekle</button></h3>' + yerSatir(g.split(".")[0] === "servis" ? g.split(".")[1] : g) +
@@ -324,37 +445,39 @@
     let h = uyariKutu() + '<div class="toolbar"><span class="say">Bir ismi değiştirdiğinizde bağlı sayfalar kendiliğinden güncellenir ve <b>Değişen sayfalar</b> listesine düşer.</span>' +
       '<button class="btn sm pri" data-sv="kisiDeg">Kişi değiştir</button><button class="btn sm" data-sv="isgAl">İSG ekiplerinden al</button><button class="btn sm" data-sv="persAl">Personel bilgileriyle eşitle</button>' +
       '<button class="btn sm" data-sv="gYaz" data-h="1">Yazdır</button><button class="btn sm" data-sv="gYaz">PDF indir</button><button class="btn sm" data-sv="excel">Excel indir</button></div><div class="svk">';
-    h += grupTab("komisyon", "Sivil savunma komisyonu", d.komisyon, [["gorev", "Görevi"], ["ad", "Adı soyadı"], ["unvan", "Unvanı"], ["dyy", "Doğum yeri-tarihi"]]);
-    SERV.forEach(k => { const s = d.servis[k]; h += grupTab("servis." + k, s.ad + " (" + s.kisi.length + " kişi)", s.kisi, KA, ISG_ESLE[k] ? '<span class="yer" style="margin:0">İSG karşılığı: ' + ISG_AD[ISG_ESLE[k]] + " ekibi</span>" : ""); });
-    h += grupTab("siginak", "Sığınak amirleri", d.siginak, KA);
-    h += grupTab("onay", "Onay makamları (2. sayfa)", d.onay, [["makam", "Makam"], ["ad", "Adı soyadı"], ["unvan", "Unvanı"], ["tarih", "Onay tarihi"]]);
-    h += grupTab("protokol", "Karşılıklı yardımlaşma protokolü – komşu kurumlar", d.protokol, [["kurum", "Kurum"], ["mudur", "Müdürü"], ["tel", "Telefonu"]]);
+    const G = PT().gruplar, KS = PK() === "sabotaj" ? [["ad", "Adı soyadı"], ["unvan", "Unvanı"], ["gorev", "Gruptaki görevi"], ["tel", "İş ve ev telefonu"]] : KA;
+    if (G.includes("komisyon")) h += grupTab("komisyon", "Sivil savunma komisyonu", d.komisyon, [["gorev", "Görevi"], ["ad", "Adı soyadı"], ["unvan", "Unvanı"], ["dyy", "Doğum yeri-tarihi"]]);
+    SV().forEach(k => { const s = d.servis[k]; h += grupTab("servis." + k, s.ad + " (" + s.kisi.length + " kişi)", s.kisi, KS, PT().esle[k] ? '<span class="yer" style="margin:0">İSG karşılığı: ' + ISG_AD[PT().esle[k]] + " ekibi</span>" : ""); });
+    if (G.includes("siginak")) h += grupTab("siginak", "Sığınak amirleri", d.siginak, KA);
+    h += grupTab("onay", "Onay makamları", d.onay, [["makam", "Makam"], ["ad", "Adı soyadı"], ["unvan", "Unvanı"], ["tarih", "Onay tarihi"]]);
+    if (G.includes("protokol")) h += grupTab("protokol", "Karşılıklı yardımlaşma protokolü – komşu kurumlar", d.protokol, [["kurum", "Kurum"], ["mudur", "Müdürü"], ["tel", "Telefonu"]]);
     return yanaKoy(ogrDl() + h + "</div>");
   }
 
   /* ---------- görev dağılımı (İSG görevlendirmeleri + sivil savunma) ---------- */
   function gorevHarita() {
-    const M = new Map(), ek = (ad, kay, gor) => { const k = AN(ad); if (!k) return; if (!M.has(k)) M.set(k, { ad, isg: [], sivil: [] }); M.get(k)[kay].push(gor); };
+    const M = new Map(), ek = (ad, kay, gor) => { const k = AN(ad); if (!k) return; if (!M.has(k)) M.set(k, { ad, isg: [], sivil: [], sabotaj: [] }); M.get(k)[kay].push(gor); };
     try { (typeof ROLLER !== "undefined" ? ROLLER : []).forEach(r => ((S.gorev && S.gorev[r.k] && S.gorev[r.k].kisi) || []).forEach(x => ek(x.ad, "isg", r.ad + (x.gorev ? " – " + x.gorev : "")))); } catch (e) { }
     if (S.sivil) {
-      const d = duzenle(D());
+      const d = duzenle(S.sivil);
       d.komisyon.forEach(x => ek(x.ad, "sivil", "Sivil savunma komisyonu – " + (x.gorev || "Üye")));
-      SERV.forEach(k => d.servis[k].kisi.forEach(x => { if (!/öğrenci/i.test(x.gorev || "")) ek(x.ad, "sivil", d.servis[k].ad + " – " + (x.gorev || "")); }));
+      Object.keys(d.servis).forEach(k => d.servis[k].kisi.forEach(x => { if (!/öğrenci/i.test(x.gorev || "")) ek(x.ad, "sivil", d.servis[k].ad + " – " + (x.gorev || "")); }));
       d.siginak.forEach(x => ek(x.ad, "sivil", (x.gorev || "Sığınak amiri")));
     }
+    if (S.sabotaj) { const d = duzenle(S.sabotaj); Object.keys(d.servis).forEach(k => d.servis[k].kisi.forEach(x => ek(x.ad, "sabotaj", d.servis[k].ad + " – " + (x.gorev || "")))); }
     return M;
   }
   function gorevSatirlari() {
     const M = gorevHarita(), R = [], gor = new Set();
-    if (SU.pers) SU.pers.forEach((v, k) => { if (v.ayr) return; const g = M.get(k) || { isg: [], sivil: [] }; gor.add(k); R.push({ k, ad: v.p.ad, isg: g.isg, sivil: g.sivil, dis: "" }); });
-    M.forEach((g, k) => { if (!gor.has(k)) R.push({ k, ad: g.ad, isg: g.isg, sivil: g.sivil, dis: SU.pers && SU.pers.size ? persDurum(g.ad) || "yok" : "" }); });
-    R.forEach(r => r.n = r.isg.length + r.sivil.length);
+    if (SU.pers) SU.pers.forEach((v, k) => { if (v.ayr) return; const g = M.get(k) || { isg: [], sivil: [], sabotaj: [] }; gor.add(k); R.push({ k, ad: v.p.ad, isg: g.isg, sivil: g.sivil, sabotaj: g.sabotaj, dis: "" }); });
+    M.forEach((g, k) => { if (!gor.has(k)) R.push({ k, ad: g.ad, isg: g.isg, sivil: g.sivil, sabotaj: g.sabotaj, dis: SU.pers && SU.pers.size ? persDurum(g.ad) || "yok" : "" }); });
+    R.forEach(r => r.n = r.isg.length + r.sivil.length + r.sabotaj.length);
     return R.sort((a, b) => a.n - b.n || a.ad.localeCompare(b.ad, "tr"));
   }
-  const GF = { hepsi: "Hepsi", yok: "Hiç görevi yok", sivilyok: "Sivil savunmada yok", isgyok: "İSG'de yok", cok: "3 ve üzeri görev" };
+  const GF = { hepsi: "Hepsi", yok: "Hiç görevi yok", sivilyok: "Sivil savunmada yok", sabyok: "Sabotaj planında yok", isgyok: "İSG'de yok", cok: "3 ve üzeri görev" };
   function gorevFiltre(R) {
     const f = SU.gf || "hepsi", a = NR(SU.ga || "");
-    return R.filter(r => (f === "hepsi" || (f === "yok" && !r.n) || (f === "sivilyok" && !r.sivil.length) || (f === "isgyok" && !r.isg.length) || (f === "cok" && r.n >= 3)) && (!a || NR(r.ad).includes(a)));
+    return R.filter(r => (f === "hepsi" || (f === "yok" && !r.n) || (f === "sivilyok" && !r.sivil.length) || (f === "sabyok" && !r.sabotaj.length) || (f === "isgyok" && !r.isg.length) || (f === "cok" && r.n >= 3)) && (!a || NR(r.ad).includes(a)));
   }
   function gorevPanel() {
     if (!SU.pers) { if (!SU.persYuk) { SU.persYuk = true; persYukle().then(() => panelYenile()); } return '<h3 class="gdb">Görev dağılımı</h3><p class="svipu">Personel listesi yükleniyor…</p>'; }
@@ -365,8 +488,8 @@
       '<div class="gdt"><button class="btn sm" data-sv="gdYaz" data-h="1">Yazdır</button><button class="btn sm" data-sv="gdYaz">PDF indir</button><button class="btn sm" data-sv="gdXls">Excel indir</button></div><ul class="gdl">';
     h += L.map(r => {
       const ac = SU.gac === r.k, c = r.n ? (r.n >= 3 ? "c3" : "c1") : "c0";
-      return '<li class="' + (ac ? "ac" : "") + '"><button data-sv="gdAc" data-k="' + E(r.k) + '"><span class="gdn ' + c + '">' + r.n + '</span><span class="gda' + (r.dis ? " svyok" : "") + '"' + (r.dis ? ' title="' + DURUM_AD[r.dis] + '"' : "") + ">" + E(r.ad) + '</span><span class="gdk">' + (r.isg.length ? "İSG " + r.isg.length : "") + (r.isg.length && r.sivil.length ? " · " : "") + (r.sivil.length ? "SS " + r.sivil.length : "") + "</span></button>" +
-        (ac ? '<div class="gdd">' + (r.n ? (r.isg.length ? "<b>İSG</b><ul>" + r.isg.map(x => "<li>" + E(x) + "</li>").join("") + "</ul>" : "") + (r.sivil.length ? "<b>Sivil savunma</b><ul>" + r.sivil.map(x => "<li>" + E(x) + "</li>").join("") + "</ul>" : "") : "<i>Görevi yok.</i>") + "</div>" : "") + "</li>";
+      return '<li class="' + (ac ? "ac" : "") + '"><button data-sv="gdAc" data-k="' + E(r.k) + '"><span class="gdn ' + c + '">' + r.n + '</span><span class="gda' + (r.dis ? " svyok" : "") + '"' + (r.dis ? ' title="' + DURUM_AD[r.dis] + '"' : "") + ">" + E(r.ad) + '</span><span class="gdk">' + (r.isg.length ? "İSG " + r.isg.length : "") + (r.isg.length && r.sivil.length ? " · " : "") + (r.sivil.length ? "SS " + r.sivil.length : "") + (r.sabotaj.length ? (r.isg.length || r.sivil.length ? " · " : "") + "SB " + r.sabotaj.length : "") + "</span></button>" +
+        (ac ? '<div class="gdd">' + (r.n ? (r.isg.length ? "<b>İSG</b><ul>" + r.isg.map(x => "<li>" + E(x) + "</li>").join("") + "</ul>" : "") + (r.sivil.length ? "<b>Sivil savunma</b><ul>" + r.sivil.map(x => "<li>" + E(x) + "</li>").join("") + "</ul>" : "") + (r.sabotaj.length ? "<b>Sabotaj koruma planı</b><ul>" + r.sabotaj.map(x => "<li>" + E(x) + "</li>").join("") + "</ul>" : "") : "<i>Görevi yok.</i>") + "</div>" : "") + "</li>";
     }).join("") || '<li class="svipu" style="padding:8px">Eşleşen kişi yok.</li>';
     return h + "</ul>";
   }
@@ -379,7 +502,7 @@
   const yanaKoy = icerik => '<div class="svyan"><div class="svyanI">' + icerik + '</div><aside class="svyanA">' + gorevPanel() + "</aside></div>";
   function gorevTablo() {
     const R = gorevFiltre(gorevSatirlari());
-    return { R, bas: ["S.No", "Adı soyadı", "Görev sayısı", "İSG görevleri", "Sivil savunma görevleri"], rows: R.map((r, i) => [i + 1, r.ad + (r.dis ? " (" + DURUM_AD[r.dis] + ")" : ""), r.n, r.isg.join("; "), r.sivil.join("; ")]) };
+    return { R, bas: ["S.No", "Adı soyadı", "Görev sayısı", "İSG görevleri", "Sivil savunma görevleri", "Sabotaj koruma planı görevleri"], rows: R.map((r, i) => [i + 1, r.ad + (r.dis ? " (" + DURUM_AD[r.dis] + ")" : ""), r.n, r.isg.join("; "), r.sivil.join("; "), r.sabotaj.join("; ")]) };
   }
   async function gdYaz(el) {
     const T = gorevTablo(), f = GF[SU.gf || "hepsi"];
@@ -389,7 +512,7 @@
   }
   async function gdXls() {
     const T = gorevTablo(), A = [T.bas].concat(T.rows);
-    if (window.XLSX) { const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(A); ws["!cols"] = [6, 26, 12, 60, 60].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, "Görev dağılımı"); if (await dosyaKaydet("Gorev_Dagilimi.xlsx", new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) toast("Excel indirildi."); }
+    if (window.XLSX) { const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(A); ws["!cols"] = [6, 26, 12, 50, 50, 40].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, "Görev dağılımı"); if (await dosyaKaydet("Gorev_Dagilimi.xlsx", new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) toast("Excel indirildi."); }
     else { const csv = "\ufeff" + A.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\r\n"); if (await dosyaKaydet("Gorev_Dagilimi.csv", csv, "text/csv")) toast("CSV indirildi (Excel açar)."); }
   }
   /* İSG Görevlendirmeler ve Kurul sekmelerine de yan panel */
@@ -399,9 +522,10 @@
     const f = (yol, l, v, ip) => '<label style="display:block;margin:0 0 10px"><span style="display:block;font-size:13px;color:var(--muted);font-weight:600">' + l + '</span><input data-svf="' + yol + '" value="' + E(v) + '" style="width:100%"' + (ip ? ' placeholder="' + E(ip) + '"' : "") + "></label>";
     let h = '<div class="toolbar"><span class="say">Bu alanlar sayfalardaki <b>okul adı, adres, sayılar, toplanma yeri</b> gibi yerlere kendiliğinden yazılır.</span><button class="btn sm" data-sv="kurumDoldur">Okul bilgilerini sistemden al</button><button class="btn sm" data-sv="jsonVer">Planı dosyaya kaydet</button><button class="btn sm" data-sv="jsonAl">Plan dosyası yükle</button></div>';
     h += '<section class="panel"><h2>Kurum</h2><div class="grid3">' + f("kurum.okul", "Okul adı", K.okul) + f("kurum.il", "İl", K.il) + f("kurum.ilce", "İlçe", K.ilce) + f("kurum.tel", "Telefon", K.tel) + f("kurum.mesai", "Mesai saatleri", K.mesai) + f("kurum.komsu", "Komşu kurumlar", K.komsu) + "</div>" + f("kurum.adres", "Adres", K.adres) +
-      '<div class="grid3">' + f("donem", "Plan dönemi", d.donem, "2024-2028") + f("tarih", "İmza tarihi (boş bırakılabilir)", d.tarih, "gg/aa/yyyy") + "</div></section>";
+      '<div class="grid3">' + f("donem", "Plan dönemi", d.donem, "2024-2028") + f("tarih", PK() === "sabotaj" ? "Planın yapılış tarihi" : "İmza tarihi (boş bırakılabilir)", d.tarih, "gg/aa/yyyy") + "</div></section>";
     h += '<section class="panel"><h2>Personel ve öğrenci sayısı</h2><div class="grid3">' + [["mudur", "Müdür"], ["mdy", "Müdür yardımcısı"], ["ogretmen", "Öğretmen"], ["memur", "Memur"], ["hizmetli", "Hizmetli"], ["isci", "İşçi"], ["ogrenci", "Öğrenci"]].map(a => f("sayilar." + a[0], a[1], s[a[0]])).join("") + "</div></section>";
-    h += '<section class="panel"><h2>Servislerin toplanma ve malzeme saklama yerleri</h2>' + SERV.filter(k => k !== "kontrol").map(k => '<div class="grid3" style="grid-template-columns:1fr 2fr"><b style="padding-top:22px">' + E(d.servis[k].ad) + "</b><div>" + f("servis." + k + ".yer", "Görev ve toplanma yeri", d.servis[k].yer) + f("servis." + k + ".saklama", "Malzeme saklama yeri ve sorumlusu", d.servis[k].saklama) + "</div></div>").join("") + "</section>";
+    if (PK() === "sabotaj") h += '<section class="panel"><h2>Sabotaj planına özel bilgiler</h2><div class="grid3">' + f("kurum.mudurAd", "Okul müdürünün adı soyadı", K.mudurAd) + f("kurum.mudurCep", "Müdürün cep telefonu", K.mudurCep) + f("kurum.mudurEv", "Müdürün ev telefonu", K.mudurEv) + f("sayilar.erkek", "Erkek personel sayısı", s.erkek) + f("sayilar.kadin", "Kadın personel sayısı", s.kadin) + "</div></section>";
+    if (PK() === "sivil") h += '<section class="panel"><h2>Servislerin toplanma ve malzeme saklama yerleri</h2>' + SV().filter(k => k !== "kontrol").map(k => '<div class="grid3" style="grid-template-columns:1fr 2fr"><b style="padding-top:22px">' + E(d.servis[k].ad) + "</b><div>" + f("servis." + k + ".yer", "Görev ve toplanma yeri", d.servis[k].yer) + f("servis." + k + ".saklama", "Malzeme saklama yeri ve sorumlusu", d.servis[k].saklama) + "</div></div>").join("") + "</section>";
     return h;
   }
   function vDegisen() {
@@ -412,18 +536,23 @@
     if (L.length) h += '<section class="panel"><ul class="svdeg">' + L.map(o => '<li><b>' + (o.i + 1) + ". sayfa</b> – " + E(o.p.ek ? o.p.ek + " · " : "") + E(o.p.baslik) + ' <button class="btn sm" data-sv="git" data-id="' + o.p.id + '">Göster</button> <button class="btn sm" data-sv="tekYaz" data-id="' + o.p.id + '" data-h="1">Yazdır</button></li>').join("") + "</ul></section>";
     return h;
   }
-  V.sivil = function () {
-    cssEkle();
-    if (!S.sivil) {
-      if (!SU.yuk) { SU.yuk = true; planYukle().then(ok => { if (U.tab === "sivil") ciz(); }); }
-      return '<section class="panel"><h2>Sivil savunma planı</h2><p>Plan bu cihazda yok. Daha önce kaydettiğiniz plan dosyasını (.json) yükleyin; plan İSG verisiyle birlikte saklanır ve eşitlenir.</p><div class="toolbar"><button class="btn pri" data-sv="jsonAl">Plan dosyası yükle</button></div></section>';
+  function planGorunum() {
+    cssEkle(); const pk = PK();
+    if (!S[pk]) {
+      if (!SU["yuk_" + pk]) { SU["yuk_" + pk] = true; planYukle().then(ok => { if (U.tab === pk) ciz(); }); }
+      return '<section class="panel"><h2>' + E(PT().ad) + '</h2><p>Plan bu cihazda yok. Daha önce kaydettiğiniz plan dosyasını (.json) yükleyin; plan İSG verisiyle birlikte saklanır ve eşitlenir.</p><div class="toolbar"><button class="btn pri" data-sv="jsonAl">Plan dosyası yükle</button></div></section>';
     }
     const d = duzenle(D());
-    if (!SU.persYuk) { SU.persYuk = true; persYukle().then(async L => { if (L.length && !SU.esit) { SU.esit = true; await esitle(true); } if (U.tab === "sivil") ciz(); }); }
-    const v = { sayfa: vSayfa, ekip: vEkip, kurum: vKurum, degisen: vDegisen }[SU.alt] || vSayfa;
+    if (!SU.persYuk) { SU.persYuk = true; persYukle().then(() => { if (U.tab === pk) ciz(); }); }
+    else if (SU.pers && SU.pers.size && !SU["esit_" + pk]) { SU["esit_" + pk] = true; setTimeout(async () => { if (PK() !== pk) return; await esitle(true); if (U.tab === pk) ciz(); }, 0); }
+    try { SU.den = denetimler(); SU.denHata = ""; } catch (e) { SU.den = []; SU.denHata = e && e.stack || String(e); console.warn(e); }
+    const v = { sayfa: vSayfa, ekip: vEkip, kurum: vKurum, degisen: vDegisen, denetim: vDenetim }[SU.alt] || vSayfa;
     setTimeout(onizOlcek, 0);
-    return '<section class="panel" style="padding-bottom:6px"><h2>Sivil savunma planı ' + E(d.donem || "") + ' <span style="font-size:13px;color:var(--err);letter-spacing:2px">GİZLİ</span></h2>' + ustBar() + "</section>" + v();
+    return '<section class="panel" style="padding-bottom:6px"><h2>' + E(PT().ad) + " " + E(d.donem || "") + ' <span style="font-size:13px;color:var(--err);letter-spacing:2px">GİZLİ</span></h2>' + ustBar() + "</section>" + v();
   };
+  V.sivil = function () { SU.plan = "sivil"; return planGorunum(); };
+  V.sabotaj = function () { SU.plan = "sabotaj"; return planGorunum(); };
+  (function sekmeEkle() { const n = document.getElementById("tabs"), b = n && n.querySelector('[data-t="sivil"]'); if (b && !n.querySelector('[data-t="sabotaj"]')) { const y = b.cloneNode(false); y.dataset.t = "sabotaj"; y.textContent = "Sabotaj koruma planı"; y.removeAttribute("aria-selected"); y.classList.remove("on"); b.after(y); } })();
   function onizOlcek() {
     const k = document.getElementById("svA"), o = document.getElementById("svOlc"); if (!k || !o) return;
     const sy = o.firstChild; sy.style.transform = ""; const w = k.clientWidth - 30, sw = sy.offsetWidth;
@@ -463,13 +592,13 @@
   function listeAl(g) { const d = D(); if (g.startsWith("servis.")) return d.servis[g.slice(7)].kisi; return d[g]; }
   function tumIsimler() {
     const d = D(), M = new Map(), ek = n => { if (n && !M.has(NR(n))) M.set(NR(n), n); };
-    d.komisyon.forEach(x => ek(x.ad)); SERV.forEach(k => d.servis[k].kisi.forEach(x => ek(x.ad))); d.siginak.forEach(x => ek(x.ad)); d.onay.forEach(x => ek(x.ad)); d.protokol.forEach(x => ek(x.mudur));
+    d.komisyon.forEach(x => ek(x.ad)); SV().forEach(k => d.servis[k].kisi.forEach(x => ek(x.ad))); d.siginak.forEach(x => ek(x.ad)); d.onay.forEach(x => ek(x.ad)); d.protokol.forEach(x => ek(x.mudur));
     return [...M.values()].sort((a, b) => a.localeCompare(b, "tr"));
   }
   function kisiGorevleri(ad) {
     const d = D(), n = NR(ad), R = [];
     d.komisyon.forEach(x => { if (NR(x.ad) === n) R.push("Komisyon – " + x.gorev); });
-    SERV.forEach(k => d.servis[k].kisi.forEach(x => { if (NR(x.ad) === n) R.push(d.servis[k].ad + " – " + x.gorev); }));
+    SV().forEach(k => d.servis[k].kisi.forEach(x => { if (NR(x.ad) === n) R.push(d.servis[k].ad + " – " + x.gorev); }));
     d.siginak.forEach(x => { if (NR(x.ad) === n) R.push(x.gorev); }); d.onay.forEach(x => { if (NR(x.ad) === n) R.push("Onay – " + x.makam); }); d.protokol.forEach(x => { if (NR(x.mudur) === n) R.push("Protokol – " + x.kurum); });
     return R;
   }
@@ -489,7 +618,7 @@
   /* yerine öğrenci önerisi: önce 10. sınıf ve yurtta kalanlar (plan dönemi boyunca okulda kalacakları için) */
   const sinifNo = s => parseInt(String(s || ""), 10) || 0;
   async function yurtYukle() { if (SU.yurt) return; try { const L = await window.parent.__pansOgrenciler(); SU.yurt = new Map((L || []).map(o => [AN(o.ad), o])); } catch (e) { SU.yurt = new Map(); } }
-  function plandakiOgr() { const d = D(), P = new Set(); SERV.forEach(k => d.servis[k].kisi.forEach(x => P.add(AN(x.ad)))); d.siginak.forEach(x => P.add(AN(x.ad))); return P; }
+  function plandakiOgr() { const d = D(), P = new Set(); SV().forEach(k => d.servis[k].kisi.forEach(x => P.add(AN(x.ad)))); d.siginak.forEach(x => P.add(AN(x.ad))); return P; }
   function adaylar(eskiAd, haric) {
     const P = plandakiOgr(), R = [], ey = SU.yurt && SU.yurt.get(AN(eskiAd || "")), ec = ey && ey.c || "";
     (SU.ogr || new Map()).forEach((o, k) => {
@@ -528,7 +657,7 @@
   }
   function eskiOgrenciler() {
     const d = D(), R = [];
-    SERV.forEach(k => d.servis[k].kisi.forEach((x, n) => { if (persDurum(x.ad, x.gorev) === "ogryok") R.push({ k, n, x }); }));
+    SV().forEach(k => d.servis[k].kisi.forEach((x, n) => { if (persDurum(x.ad, x.gorev) === "ogryok") R.push({ k, n, x }); }));
     return R;
   }
   function ogrYenileAc() {
@@ -551,7 +680,7 @@
     kaydet(); dlgKapa();
     sonucGoster("Öğrenciler yenilendi", n + " öğrenci yerleştirildi. Ev adreslerini Ekipler bölümünden ekleyebilirsiniz.", d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i)));
   }
-  function planda(ad) { const d = D(), n = NR(ad); let r = null; SERV.concat(["_s"]).forEach(k => (k === "_s" ? d.siginak : d.servis[k].kisi).forEach(x => { if (!r && NR(x.ad) === n && (x.dogum || x.adres)) r = x; })); return r || {}; }
+  function planda(ad) { const d = D(), n = NR(ad); let r = null; SV().concat(["_s"]).forEach(k => (k === "_s" ? d.siginak : d.servis[k].kisi).forEach(x => { if (!r && NR(x.ad) === n && (x.dogum || x.adres)) r = x; })); return r || {}; }
   async function personelListe() {
     try { const P = window.parent && window.parent !== window ? window.parent : null; const v = P && P.__modVeri ? await P.__modVeri("personel") : null; const L = v && v.durum && v.durum.kisi; return Array.isArray(L) ? L : []; } catch (e) { return []; }
   }
@@ -563,7 +692,7 @@
     const P = await personelListe(), pk = P.find(p => NR(p.ad) === NR(yeni)), pl = planda(yeni), og = SU.ogr && SU.ogr.get(AN(yeni)), pb = Object.assign({}, og ? { dogum: og.dogum } : {}, pk ? persBilgi(pk) : {}, pl.dogum ? { dogum: pl.dogum } : {}, pl.adres ? { adres: pl.adres } : {});
     const d = D(), once = new Map(d.sayfalar.map((p, i) => [p.id, sayfaOzet(p, i)])), n = NR(eski); let say = 0;
     const kisiYaz = x => { x.ad = yeni; x.dogum = yd || pb.dogum || ""; x.adres = ya || pb.adres || ""; if ("unvan" in x) x.unvan = yu || pb.unvan || x.unvan; say++; };
-    SERV.forEach(k => d.servis[k].kisi.forEach(x => { if (NR(x.ad) === n) kisiYaz(x); }));
+    SV().forEach(k => d.servis[k].kisi.forEach(x => { if (NR(x.ad) === n) kisiYaz(x); }));
     d.siginak.forEach(x => { if (NR(x.ad) === n) kisiYaz(x); });
     d.komisyon.forEach(x => { if (NR(x.ad) === n) { x.ad = yeni; x.unvan = yu || pb.unvan || x.unvan; x.dyy = pb.dyy || ""; say++; } });
     d.onay.forEach(x => { if (NR(x.ad) === n) { x.ad = yeni; if (yu) x.unvan = yu; x.tarih = ""; say++; } });
@@ -582,25 +711,27 @@
   }
   function isgAlAc() {
     const d = D(), G = S.gorev || {}, sat = [];
-    Object.keys(ISG_ESLE).forEach(k => {
-      const L = (G[ISG_ESLE[k]] && G[ISG_ESLE[k]].kisi || []).filter(x => x.ad);
+    Object.keys(PT().esle).forEach(k => {
+      const L = (G[PT().esle[k]] && G[PT().esle[k]].kisi || []).filter(x => x.ad);
       const eski = new Set(d.servis[k].kisi.map(x => NR(x.ad))), yeni = new Set(L.map(x => NR(x.ad)));
       const gir = L.filter(x => !eski.has(NR(x.ad))).map(x => x.ad), cik = d.servis[k].kisi.filter(x => !yeni.has(NR(x.ad)) && !/öğrenci/i.test(x.gorev || "")).map(x => x.ad);
-      sat.push('<tr><td><label><input type="checkbox" data-svisg="' + k + '"' + (L.length && (gir.length || cik.length) ? " checked" : "") + (L.length ? "" : " disabled") + "> <b>" + E(d.servis[k].ad) + "</b></label><br><small>← İSG " + ISG_AD[ISG_ESLE[k]] + " ekibi (" + L.length + " kişi)</small></td><td>" + (gir.map(E).join(", ") || "–") + "</td><td>" + (cik.map(E).join(", ") || "–") + "</td></tr>");
+      sat.push('<tr><td><label><input type="checkbox" data-svisg="' + k + '"' + (L.length && (gir.length || cik.length) ? " checked" : "") + (L.length ? "" : " disabled") + "> <b>" + E(d.servis[k].ad) + "</b></label><br><small>← İSG " + ISG_AD[PT().esle[k]] + " ekibi (" + L.length + " kişi)</small></td><td>" + (gir.map(E).join(", ") || "–") + "</td><td>" + (cik.map(E).join(", ") || "–") + "</td></tr>");
     });
     const isv = G.isveren && G.isveren.kisi && G.isveren.kisi[0], vk = G.vekil && G.vekil.kisi && G.vekil.kisi[0];
-    const ka = d.servis.kontrol.kisi;
-    sat.push('<tr><td><label><input type="checkbox" data-svisg="kontrol"> <b>' + E(d.servis.kontrol.ad) + "</b></label><br><small>Servis amiri ← işveren, amir yrd. ← işveren vekili</small></td><td>" + E([isv && isv.ad, vk && vk.ad].filter(Boolean).join(", ") || "–") + "</td><td>" + E(ka.filter(x => basMi(x.gorev) || /yrd/i.test(x.gorev)).map(x => x.ad).join(", ")) + "</td></tr>");
-    dlg("İSG acil durum ekiplerinden al", '<p>İSG sekmesindeki ekiplerle sivil savunma servisleri karşılaştırıldı. İşaretli servislerin listesi İSG ekibine göre yeniden kurulur; aynı kişilerin doğum tarihi ve adresi korunur, yeni kişilerinki personel bilgilerinden doldurulur. Servisteki öğrenciler listede kalır. Görev adları: ekip başkanı → <b>Ekip Başı</b>, başkan yardımcısı → <b>Ekip Başı Yrd.</b>, üye → <b>Personel</b>.</p><table class="l"><thead><tr><th>Servis</th><th>Eklenecek</th><th>Çıkarılacak</th></tr></thead><tbody>' + sat.join("") + "</tbody></table>",
+    const ka = (d.servis[PT().amir] || { kisi: [] }).kisi;
+    if (PK() === "sivil") sat.push('<tr><td><label><input type="checkbox" data-svisg="kontrol"> <b>' + E(d.servis.kontrol.ad) + "</b></label><br><small>Servis amiri ← işveren, amir yrd. ← işveren vekili</small></td><td>" + E([isv && isv.ad, vk && vk.ad].filter(Boolean).join(", ") || "–") + "</td><td>" + E(ka.filter(x => basMi(x.gorev) || /yrd/i.test(x.gorev)).map(x => x.ad).join(", ")) + "</td></tr>");
+    if (PK() === "sabotaj") sat.push('<tr><td><label><input type="checkbox" data-svisg="amir"> <b>' + E(d.servis.amir.ad) + "</b></label><br><small>← İSG işveren vekili</small></td><td>" + E((vk && vk.ad) || "–") + "</td><td>" + E(ka.map(x => x.ad).join(", ")) + "</td></tr>");
+    dlg("İSG acil durum ekiplerinden al", '<p>İSG sekmesindeki ekiplerle plandaki gruplar karşılaştırıldı. İşaretli servislerin listesi İSG ekibine göre yeniden kurulur; aynı kişilerin doğum tarihi ve adresi korunur, yeni kişilerinki personel bilgilerinden doldurulur. Servisteki öğrenciler listede kalır. Görev adları: ekip başkanı → <b>Ekip Başı</b>, başkan yardımcısı → <b>Ekip Başı Yrd.</b>, üye → <b>Personel</b>.</p><table class="l"><thead><tr><th>Servis</th><th>Eklenecek</th><th>Çıkarılacak</th></tr></thead><tbody>' + sat.join("") + "</tbody></table>",
       '<button class="btn" data-a="dlgKapat">Vazgeç</button><button class="btn pri" data-sv="isgUygula">Seçilenleri aktar</button>', true);
   }
   async function isgUygula() {
     const sec = [...document.querySelectorAll("[data-svisg]:checked")].map(e => e.dataset.svisg); if (!sec.length) return toast("Servis seçmediniz.");
     const d = D(), G = S.gorev || {}, P = await personelListe(), once = new Map(d.sayfalar.map((p, i) => [p.id, sayfaOzet(p, i)]));
     const pb = ad => { const p = P.find(x => NR(x.ad) === NR(ad)), o = planda(ad), b = p ? persBilgi(p) : {}; return { dogum: o.dogum || b.dogum, adres: o.adres || b.adres }; };
-    const gAd = g => /yard/i.test(g || "") ? "Ekip Başı Yrd." : /başkan/i.test(g || "") ? "Ekip Başı" : "Personel";
+    const sb = PK() === "sabotaj", gAd = g => /yard/i.test(g || "") ? (sb ? "Grup Başı Yrd." : "Ekip Başı Yrd.") : /başkan/i.test(g || "") ? (sb ? "Grup Başı" : "Ekip Başı") : (sb ? "Üye" : "Personel");
     sec.forEach(k => {
       const eski = d.servis[k].kisi, bul = ad => eski.find(x => NR(x.ad) === NR(ad)) || {};
+      if (k === "amir" && sb) { const vk = G.vekil && G.vekil.kisi && G.vekil.kisi[0]; if (vk) d.servis.amir.kisi = [{ ad: vk.ad, gorev: "Koruma ve Güvenlik Amiri", unvan: vk.unvan || "", tel: vk.tel || "" }]; return; }
       if (k === "kontrol") {
         const isv = G.isveren && G.isveren.kisi && G.isveren.kisi[0], vk = G.vekil && G.vekil.kisi && G.vekil.kisi[0];
         const yap = (x, gor) => { const o = bul(x.ad), b = pb(x.ad); return { ad: x.ad, gorev: gor, dogum: o.dogum || b.dogum || "", adres: o.adres || b.adres || "" }; };
@@ -608,9 +739,9 @@
         d.servis.kontrol.kisi = [isv && yap(isv, "Servis Amiri"), vk && yap(vk, "Amir Yrd.")].filter(Boolean).concat(dig);
         return;
       }
-      const L = (G[ISG_ESLE[k]] && G[ISG_ESLE[k]].kisi || []).filter(x => x.ad);
+      const L = (G[PT().esle[k]] && G[PT().esle[k]].kisi || []).filter(x => x.ad);
       const sira = x => /yard/i.test(x.gorev || "") ? 1 : /başkan/i.test(x.gorev || "") ? 0 : 2;
-      d.servis[k].kisi = L.slice().sort((a, b) => sira(a) - sira(b)).map(x => { const o = bul(x.ad), b = pb(x.ad); return { ad: x.ad, gorev: gAd(x.gorev), unvan: x.unvan || "", dogum: o.dogum || b.dogum || "", adres: o.adres || b.adres || "" }; }).concat(eski.filter(x => /öğrenci/i.test(x.gorev || "") && !L.some(y => NR(y.ad) === NR(x.ad))));
+      d.servis[k].kisi = L.slice().sort((a, b) => sira(a) - sira(b)).map(x => { const o = bul(x.ad), b = pb(x.ad); return sb ? { ad: x.ad, gorev: gAd(x.gorev), unvan: x.unvan || o.unvan || "", tel: x.tel || o.tel || "" } : { ad: x.ad, gorev: gAd(x.gorev), unvan: x.unvan || "", dogum: o.dogum || b.dogum || "", adres: o.adres || b.adres || "" }; }).concat(eski.filter(x => /öğrenci/i.test(x.gorev || "") && !L.some(y => NR(y.ad) === NR(x.ad))));
     });
     kaydet(); dlgKapa();
     sonucGoster("İSG ekipleri aktarıldı", sec.length + " servis güncellendi.", d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i)));
@@ -622,14 +753,16 @@
     const P = await persYukle(); if (!P.length) { if (!sessiz) toast("Personel bilgilerine ulaşılamadı."); return; }
     const d = D(), once = new Map(d.sayfalar.map((p, i) => [p.id, sayfaOzet(p, i)])); let n = 0, m = 0;
     const bul = ad => P.find(x => AN(x.ad) === AN(ad));
-    const tam = x => { const p = bul(x.ad); if (!p) return; const b = persBilgi(p); if (!x.dogum && b.dogum) { x.dogum = b.dogum; n++; } if (!x.adres && b.adres) { x.adres = b.adres; n++; } };
-    SERV.forEach(k => d.servis[k].kisi.forEach(tam)); d.siginak.forEach(tam);
-    if (SU.ogr) SERV.forEach(k => d.servis[k].kisi.forEach(x => { if (ogrMu(x.gorev) && !x.dogum) { const o = SU.ogr.get(AN(x.ad)); if (o && o.dogum) { x.dogum = o.dogum; n++; } } }));
+    const tam = x => { const p = bul(x.ad); if (!p) return; const b = persBilgi(p);
+      if ("tel" in x || "unvan" in x) { if ("tel" in x && !x.tel && p.tel) { x.tel = p.tel; n++; } if ("unvan" in x && !x.unvan && b.unvan) { x.unvan = b.unvan; n++; } if (!("dogum" in x)) return; }
+      if (!x.dogum && b.dogum) { x.dogum = b.dogum; n++; } if (!x.adres && b.adres) { x.adres = b.adres; n++; } };
+    SV().forEach(k => d.servis[k].kisi.forEach(tam)); d.siginak.forEach(tam);
+    if (SU.ogr) SV().forEach(k => d.servis[k].kisi.forEach(x => { if (ogrMu(x.gorev) && !x.dogum) { const o = SU.ogr.get(AN(x.ad)); if (o && o.dogum) { x.dogum = o.dogum; n++; } } }));
     d.komisyon.forEach(x => { const p = bul(x.ad); if (!p) return; const b = persBilgi(p); if (!x.unvan && b.unvan) { x.unvan = b.unvan; n++; } if (!x.dyy && b.dyy && p.dyeri) { x.dyy = b.dyy; n++; } else if (x.dyy && !dyyAyir(x.dyy).yer && p.dyeri) { x.dyy = p.dyeri + "-" + x.dyy; n++; } });
     /* plandaki bilgileri personel kayıtlarına aktar */
     const Y = new Map();
     const topla = (ad, o) => { const k = AN(ad); if (!k) return; const v = Y.get(k) || {}; Object.keys(o).forEach(a => { if (o[a] && !v[a]) v[a] = o[a]; }); Y.set(k, v); };
-    SERV.forEach(k => d.servis[k].kisi.forEach(x => { if (!/öğrenci/i.test(x.gorev || "")) topla(x.ad, { dogum: trIso(x.dogum), adres: x.adres }); }));
+    SV().forEach(k => d.servis[k].kisi.forEach(x => { if (!/öğrenci/i.test(x.gorev || "")) topla(x.ad, { dogum: trIso(x.dogum), adres: x.adres }); }));
     d.siginak.forEach(x => topla(x.ad, { dogum: trIso(x.dogum), adres: x.adres }));
     d.komisyon.forEach(x => { const a = dyyAyir(x.dyy); topla(x.ad, { dyeri: a.yer, dogum: trIso(a.dogum) }); });
     const ihtiyac = P.some(p => { const v = Y.get(AN(p.ad)); return v && ((v.dogum && !p.dogum) || (v.dyeri && !p.dyeri) || (v.adres && !(p.ek && p.ek.adres))); });
@@ -646,7 +779,7 @@
     if (n) kaydet();
     const deg = d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i));
     const msj = (n ? n + " boş alan personel bilgilerinden plana" : "") + (n && m ? ", " : "") + (m ? m + " bilgi plandan personel kayıtlarına" : "") + " aktarıldı.";
-    if (sessiz) { if (n || m) toast("Sivil savunma: " + msj); return; }
+    if (sessiz) { if (n || m) toast(PT().ad + ": " + msj); return; }
     if (!n && !m) { ciz(); return toast("İki taraf da güncel; tamamlanacak boş alan yok."); }
     if (deg.length) sonucGoster("Personel bilgileriyle eşitlendi", msj, deg); else { ciz(); toast(msj); }
   }
@@ -666,30 +799,34 @@
     sayfaEkle: () => { const L = D().sayfalar, i = L.findIndex(p => p.id === SU.sid), y = { id: "s" + Date.now().toString(36), baslik: "Yeni sayfa", ek: "", metin: "# BAŞLIK\nMetin\n{{imza}}" }; L.splice(i + 1, 0, y); SU.sid = y.id; kaydet(); dlgKapa(); ciz(); duzenAc(); },
     sayfaKopya: () => { const L = D().sayfalar, i = L.findIndex(p => p.id === SU.sid), y = Object.assign({}, L[i], { id: "s" + Date.now().toString(36), baslik: L[i].baslik + " (devam)" }); L.splice(i + 1, 0, y); SU.sid = y.id; kaydet(); dlgKapa(); ciz(); duzenAc(); },
     sayfaSil: async () => { const L = D().sayfalar, i = L.findIndex(p => p.id === SU.sid); if (i < 0 || !await onay("“" + L[i].baslik + "” sayfası silinsin mi? Sonraki sayfaların numaraları değişir.", true)) return; L.splice(i, 1); SU.sid = (L[i] || L[i - 1] || {}).id; kaydet(); dlgKapa(); ciz(); },
-    tekYaz: el => { const id = el.dataset.id || SU.sid, o = sec([id])[0]; if (o) yazdir([o], "Sivil_Savunma_Sayfa_" + (o.i + 1), !!el.dataset.h); },
-    tumYaz: el => yazdir(D().sayfalar.map((p, i) => ({ p, i })), "Sivil_Savunma_Plani_" + (D().donem || ""), !!el.dataset.h),
-    degYaz: el => yazdir(degisenler(), "Sivil_Savunma_Degisen_Sayfalar", !!el.dataset.h),
-    sonYaz: el => { dlgKapa(); yazdir(sec(window.__svSon || []), "Sivil_Savunma_Degisen_Sayfalar", !!el.dataset.h); },
-    grupYaz: el => { const L = sayfalarda(grupRx(el.dataset.g)); yazdir(L, "Sivil_Savunma_" + el.dataset.g, true); },
+    tekYaz: el => { const id = el.dataset.id || SU.sid, o = sec([id])[0]; if (o) yazdir([o], PT().dad + "_Sayfa_" + (o.i + 1), !!el.dataset.h); },
+    tumYaz: el => yazdir(D().sayfalar.map((p, i) => ({ p, i })), PT().dad + "_Plani_" + (D().donem || ""), !!el.dataset.h),
+    degYaz: el => yazdir(degisenler(), PT().dad + "_Degisen_Sayfalar", !!el.dataset.h),
+    sonYaz: el => { dlgKapa(); yazdir(sec(window.__svSon || []), PT().dad + "_Degisen_Sayfalar", !!el.dataset.h); },
+    grupYaz: el => { const L = sayfalarda(grupRx(el.dataset.g)); yazdir(L, PT().dad + "_" + el.dataset.g, true); },
     basildi: async () => { if (await onay("Değişen sayfaların hepsi basılmış (plana konmuş) sayılsın mı?")) { hepsiBasildi(); kaydet(); ciz(); } },
-    gYaz: el => pdfVer("Sivil_Savunma_Gorevlileri", gorevliBelge(), false, SCSS, !!el.dataset.h),
+    gYaz: el => pdfVer(PT().dad + "_Gorevlileri", gorevliBelge(), false, SCSS, !!el.dataset.h),
     excel: excelVer, htmlVer, gdYaz, gdXls,
+    dnDuz: async el => { const x = (SU.den || [])[+el.dataset.i]; if (!x || !DUZ[x.fix]) return; const d = D(), once = new Map(d.sayfalar.map((p, i) => [p.id, sayfaOzet(p, i)])); const n = DUZ[x.fix](); kaydet(); if (!n) { ciz(); return toast("Değişiklik yapılamadı."); } sonucGoster(x.fixAd, "Düzeltildi.", d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i))); },
+    dnYaz: el => pdfVer(PT().dad + "_Kontrol_Listesi", '<section class="sy ss" style="height:auto;overflow:visible;--fs:10pt"><p class="h1">' + E(TU(PT().ad)) + " KONTROL LİSTESİ</p>" + tablo(denetimTablo().map(r => r.map(c => E(String(c)))), ["S.No", "Durum", "Konu", "Açıklama", "Sayfalar"]) + "</section>", false, SCSS, !!el.dataset.h),
+    dnXls: async () => { const A = [["S.No", "Durum", "Konu", "Açıklama", "Sayfalar"]].concat(denetimTablo()); if (window.XLSX) { const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(A); ws["!cols"] = [6, 14, 40, 80, 14].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, "Kontrol listesi"); if (await dosyaKaydet(PT().dad + "_Kontrol_Listesi.xlsx", new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) toast("Excel indirildi."); } else { const csv = "\ufeff" + A.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(";")).join("\r\n"); if (await dosyaKaydet(PT().dad + "_Kontrol_Listesi.csv", csv, "text/csv")) toast("CSV indirildi."); } },
     gdF: el => { SU.gf = el.dataset.f; panelYenile(); },
     gdAc: el => { SU.gac = SU.gac === el.dataset.k ? "" : el.dataset.k; panelYenile(); },
-    satEkle: el => { const L = listeAl(el.dataset.g); L.push(el.dataset.g === "protokol" ? { kurum: "", mudur: "", tel: "" } : el.dataset.g === "onay" ? { makam: "", ad: "", unvan: "", tarih: "" } : el.dataset.g === "komisyon" ? { gorev: "Üye", ad: "", unvan: "", dyy: "" } : { ad: "", gorev: "Personel", dogum: "", adres: "" }); kaydet(); ciz(); },
+    satEkle: el => { const L = listeAl(el.dataset.g); L.push(el.dataset.g === "protokol" ? { kurum: "", mudur: "", tel: "" } : el.dataset.g === "onay" ? { makam: "", ad: "", unvan: "", tarih: "" } : el.dataset.g === "komisyon" ? { gorev: "Üye", ad: "", unvan: "", dyy: "" } : (PK() === "sabotaj" ? { ad: "", unvan: "", gorev: "Üye", tel: "" } : { ad: "", gorev: "Personel", dogum: "", adres: "" })); kaydet(); ciz(); },
     satSil: async el => { const L = listeAl(el.dataset.g), x = L[+el.dataset.n]; if (!x || !await onay((x.ad || x.mudur || "Bu satır") + " listeden çıkarılsın mı?", true)) return; L.splice(+el.dataset.n, 1); kaydet(); ciz(); },
     kisiDeg: kisiDegAc, kisiDegUygula, ogrYenile: ogrYenileAc, ogrYenileUygula,
     adaySec: el => { const y = document.getElementById("svYeni"); if (y) { y.value = el.dataset.ad; yeniDoldur(); } }, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
-    jsonVer: async () => { const j = JSON.stringify({ app: "scu-sivil-plan", v: 1, at: new Date().toISOString(), veri: D() }); if (await dosyaKaydet("Sivil_Savunma_Plani_" + (D().donem || "") + ".json", j, "application/json")) toast("Plan dosyası kaydedildi (GİZLİ – paylaşmayın)."); },
+    jsonVer: async () => { const j = JSON.stringify({ app: PK() === "sabotaj" ? "scu-sabotaj-plan" : "scu-sivil-plan", v: 1, at: new Date().toISOString(), veri: D() }); if (await dosyaKaydet(PT().dad + "_Plani_" + (D().donem || "") + ".json", j, "application/json")) toast("Plan dosyası kaydedildi (GİZLİ – paylaşmayın)."); },
     jsonAl: () => { let i = document.getElementById("svDosya"); if (!i) { i = document.createElement("input"); i.type = "file"; i.id = "svDosya"; i.accept = ".json,application/json"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", async () => { const f = i.files[0]; i.value = ""; if (!f) return; try { const j = JSON.parse(await f.text()); if (S.sivil && !await onay("Mevcut plan bu dosyadakiyle değiştirilsin mi?", true)) return; planAl(j); } catch (e) { toast("Dosya okunamadı."); } }); } i.click(); }
   };
   if (!window.__svOlay) {
     window.__svOlay = true;
     document.addEventListener("click", e => { const el = e.target.closest("[data-sv]"); if (el && H[el.dataset.sv] && !el.disabled) { e.preventDefault(); H[el.dataset.sv](el); } });
     document.addEventListener("change", () => { if (document.querySelector(".svyanA")) setTimeout(panelYenile, 350); });
-    document.addEventListener("change", e => { const el = e.target; if (el.dataset && el.dataset.svf && S.sivil) { const ea = eskiDeger(el.dataset.svf); yolYaz(el.dataset.svf, el.value.trim()); adTamamla(el.dataset.svf, ea); const ust = document.querySelector(".svt"); if (ust) ust.outerHTML = ustBar(); } });
+    document.addEventListener("change", e => { const el = e.target; if (el.dataset && el.dataset.svf && D()) { const ea = eskiDeger(el.dataset.svf); yolYaz(el.dataset.svf, el.value.trim()); adTamamla(el.dataset.svf, ea); const ust = document.querySelector(".svt"); if (ust) ust.outerHTML = ustBar(); } });
     document.addEventListener("input", e => { const el = e.target; if (el.id === "gdAra") { SU.ga = el.value; clearTimeout(SU.t2); SU.t2 = setTimeout(panelYenile, 200); return; } if (el.id === "svAra") { SU.ara = el.value; clearTimeout(SU.t); SU.t = setTimeout(() => { const a = document.activeElement === el; ciz(); const y = document.getElementById("svAra"); if (a && y) { y.focus(); y.setSelectionRange(y.value.length, y.value.length); } }, 250); } });
   }
-  window.__sivil = { html: htmlOlustur, yukle: planYukle, al: planAl, degisenler: () => S.sivil ? degisenler().length : 0 };
-  if (U.tab === "sivil" || U.tab === "gorev" || U.tab === "kurul") ciz();
+  window.__sivil = { html: htmlOlustur, yukle: planYukle, al: planAl, degisenler: () => D() ? degisenler().length : 0 };
+  if (U.tab === "sabotaj") SU.plan = "sabotaj";
+  if (U.tab === "sivil" || U.tab === "sabotaj" || U.tab === "gorev" || U.tab === "kurul") ciz();
 })();
