@@ -311,7 +311,7 @@
   }
   function satirlar(g, L, alan) {
     const kont = g !== "onay" && g !== "protokol"; SU.gh = null;
-    return L.map((x, n) => { const du = kont ? persDurum(x.ad, x.gorev) : ""; return "<tr>" + alan.map(a => '<td><input data-svf="' + g + "|" + n + "|" + a[0] + '" value="' + E(x[a[0]]) + '"' + (a[0] === "ad" ? ' list="' + (ogrMu(x.gorev) ? "svOgrDl" : "kisiDl") + '"' + (du ? ' class="svyokI" title="' + DURUM_AD[du] + '"' : "") : "") + ' aria-label="' + a[1] + '"></td>').join("") + '<td style="white-space:nowrap">' + (kont && x.ad ? gorevRozet(x.ad) : "") + (du ? '<button class="btn sm" data-sv="kisiDeg" data-ad="' + E(x.ad) + '" title="' + DURUM_AD[du] + ' – değiştir">Değiştir</button> ' : "") + '<button class="btn sm dng" data-sv="satSil" data-g="' + g + '" data-n="' + n + '" aria-label="Satırı sil">Sil</button></td></tr>'; }).join("");
+    return L.map((x, n) => { const du = kont ? persDurum(x.ad, x.gorev) : ""; return "<tr>" + alan.map(a => '<td><input data-svf="' + g + "|" + n + "|" + a[0] + '" value="' + E(x[a[0]]) + '"' + (a[0] === "ad" ? ' list="' + (ogrMu(x.gorev) ? "svOgrDl" : "kisiDl") + '"' + (du ? ' class="svyokI" title="' + DURUM_AD[du] + '"' : "") : "") + ' aria-label="' + a[1] + '"></td>').join("") + '<td style="white-space:nowrap">' + (kont && x.ad ? gorevRozet(x.ad) : "") + ((x.ad || x.mudur) ? '<button class="btn sm' + (du ? " pri" : "") + '" data-sv="kisiDeg" data-ad="' + E(x.ad || x.mudur) + '" title="' + (du ? DURUM_AD[du] + " – " : "") + 'Yerine başka birini koy; yeni kişinin bilgileri kendiliğinden gelir">Değiştir</button> ' : "") + '<button class="btn sm dng" data-sv="satSil" data-g="' + g + '" data-n="' + n + '" aria-label="Satırı sil">Sil</button></td></tr>'; }).join("");
   }
   function gorevRozet(ad) { if (!SU.gh) SU.gh = gorevHarita(); const g = SU.gh.get(AN(ad)); const n = g ? g.isg.length + g.sivil.length : 0; return '<span class="svrozet" style="background:' + (n >= 3 ? "#FBD5D5;color:#7A1F1F" : "#E6EEF7;color:#1F3A5F") + '" title="' + E(g ? g.isg.concat(g.sivil).join("\n") : "") + '">' + n + " görev</span> "; }
   function ogrDl() { if (!SU.ogr || !SU.ogr.size) return ""; return '<datalist id="svOgrDl">' + [...SU.ogr.values()].sort((a, b) => a.ad.localeCompare(b.ad, "tr")).map(o => '<option value="' + E(o.ad) + '">' + E(o.sinif) + "</option>").join("") + "</datalist>"; }
@@ -479,9 +479,11 @@
     const tdl = '<datalist id="svTumDl">' + [...(SU.pers ? SU.pers.values() : [])].filter(v => !v.ayr).map(v => '<option value="' + E(v.p.ad) + '">Personel</option>').join("") + [...(SU.ogr ? SU.ogr.values() : [])].map(o => '<option value="' + E(o.ad) + '">' + E(o.sinif) + "</option>").join("") + "</datalist>";
     dlg("Kişi değiştir", tdl + '<p>Seçtiğiniz kişi plandaki <b>bütün</b> görevlerinde (komisyon, servisler, sığınak, onay, protokol) ve sayfa metinlerinde yenisiyle değiştirilir. Değişen sayfalar size listelenir; yalnızca onları yazdırabilirsiniz.</p>' +
       '<div class="grid3" style="grid-template-columns:1fr 1fr"><label>Görevden ayrılan<select id="svEski" style="width:100%"><option value="">Seçin…</option>' + ad.map(a => '<option value="' + E(a) + '">' + E(a) + "</option>").join("") + '</select></label><label>Yerine gelen<input id="svYeni" list="svTumDl" style="width:100%" placeholder="Ad SOYAD"></label></div>' +
-      '<div id="svGor" class="svipu"></div><div class="grid3"><label>Unvanı (boşsa eskisi kalır)<input id="svYU" style="width:100%"></label><label>Doğum tarihi (gg/aa/yyyy)<input id="svYD" style="width:100%"></label><label>Ev adresi<input id="svYA" style="width:100%"></label></div><p class="svipu">Unvan, doğum tarihi ve adres boş kalırsa <b>Personel bilgilerinden</b> otomatik doldurulmaya çalışılır.</p>',
+      '<div id="svGor" class="svipu"></div><div class="grid3"><label>Unvanı (boşsa eskisi kalır)<input id="svYU" style="width:100%"></label><label>Doğum tarihi (gg/aa/yyyy)<input id="svYD" style="width:100%"></label><label>Ev adresi<input id="svYA" style="width:100%"></label></div><p id="svKay" class="svipu" style="color:var(--ok,#1D5E33)"></p><p class="svipu">Unvan, doğum tarihi ve adres boş kalırsa <b>Personel bilgilerinden</b> otomatik doldurulmaya çalışılır.</p>',
       '<button class="btn" data-a="dlgKapat">Vazgeç</button><button class="btn pri" data-sv="kisiDegUygula">Değiştir</button>');
-    const se = document.getElementById("svEski"), gos = () => { const g = kisiGorevleri(se.value); document.getElementById("svGor").innerHTML = (g.length ? "Görevleri: " + g.map(E).join(" · ") : "") + (g.some(x => /öğrenci/i.test(x)) ? adayKutu(se.value) : ""); };
+    const se = document.getElementById("svEski"), gos = () => { const g = kisiGorevleri(se.value); document.getElementById("svGor").innerHTML = (g.length ? "Görevleri: " + g.map(E).join(" · ") : "") + (g.some(x => /öğrenci/i.test(x)) ? adayKutu(se.value) : g.length ? persAdayKutu(se.value) : ""); };
+    const yi = document.getElementById("svYeni"); yi.addEventListener("input", yeniDoldur); yi.addEventListener("change", yeniDoldur);
+    ["svYU", "svYD", "svYA"].forEach(id => document.getElementById(id).addEventListener("input", e => { e.target.dataset.oto = ""; }));
     se.addEventListener("change", gos); if (on) { se.value = on; gos(); document.getElementById("svYeni").focus(); }
   }
   /* yerine öğrenci önerisi: önce 10. sınıf ve yurtta kalanlar (plan dönemi boyunca okulda kalacakları için) */
@@ -505,6 +507,24 @@
     const L = adaylar(eskiAd).slice(0, 14); if (!L.length) return "";
     return '<div class="svaday"><b>Önerilen öğrenciler</b> <span class="svipu">(önce 10. sınıf ve yurtta kalanlar; plana henüz girmemiş olanlar)</span><div>' +
       L.map(a => '<button class="btn sm" data-sv="adaySec" data-ad="' + E(a.ad) + '" data-dg="' + E(a.dogum) + '"' + (a.sn === 10 || a.yurt ? ' style="border-color:#2E7D4F"' : "") + ">" + E(a.ad) + ' <small>' + adayEtiket(a) + "</small></button>").join("") + "</div></div>";
+  }
+  function persAdayKutu(eskiAd) {
+    if (!SU.pers || !SU.pers.size) return "";
+    const M = gorevHarita(), ea = AN(eskiAd);
+    const L = [...SU.pers.entries()].filter(([k, v]) => !v.ayr && k !== ea).map(([k, v]) => { const g = M.get(k); return { ad: v.p.ad, n: g ? g.isg.length + g.sivil.length : 0, ss: g ? g.sivil.length : 0 }; })
+      .sort((a, b) => a.ss - b.ss || a.n - b.n || a.ad.localeCompare(b.ad, "tr")).slice(0, 14);
+    return '<div class="svaday"><b>Önerilen personel</b> <span class="svipu">(önce sivil savunmada görevi olmayanlar, sonra en az görevliler)</span><div>' +
+      L.map(a => '<button class="btn sm" data-sv="adaySec" data-ad="' + E(a.ad) + '"' + (!a.ss ? ' style="border-color:#2E7D4F"' : "") + ">" + E(a.ad) + " <small>" + a.n + " görev" + (a.ss ? " · SS " + a.ss : "") + "</small></button>").join("") + "</div></div>";
+  }
+  /* yerine gelen kişi yazılınca/ seçilince bilgileri forma doldur */
+  function yeniBilgi(ad) {
+    const k = AN(ad), p = SU.pers && SU.pers.get(k), o = SU.ogr && SU.ogr.get(k), pl = planda(ad), b = p ? persBilgi(p.p) : {};
+    return { unvan: b.unvan || (o ? o.sinif + " sınıfı öğrencisi" : ""), dogum: pl.dogum || b.dogum || (o && o.dogum) || "", adres: pl.adres || b.adres || "", kaynak: p ? "personel bilgilerinden" : o ? "öğrenci listesinden" : pl.dogum ? "plandaki diğer kaydından" : "" };
+  }
+  function yeniDoldur() {
+    const y = document.getElementById("svYeni"); if (!y) return; const v = y.value.trim(), b = v ? yeniBilgi(v) : {};
+    [["svYU", "unvan"], ["svYD", "dogum"], ["svYA", "adres"]].forEach(([id, k]) => { const i = document.getElementById(id); if (!i) return; if (!i.value || i.dataset.oto === "1") { i.value = b[k] || ""; i.dataset.oto = "1"; } });
+    const n = document.getElementById("svKay"); if (n) n.textContent = v ? (b.kaynak ? "Bilgiler " + b.kaynak + " getirildi; gerekirse düzeltin." : "Bu isim personel ya da öğrenci listesinde bulunamadı; bilgileri elle yazın.") : "";
   }
   function eskiOgrenciler() {
     const d = D(), R = [];
@@ -659,7 +679,7 @@
     satEkle: el => { const L = listeAl(el.dataset.g); L.push(el.dataset.g === "protokol" ? { kurum: "", mudur: "", tel: "" } : el.dataset.g === "onay" ? { makam: "", ad: "", unvan: "", tarih: "" } : el.dataset.g === "komisyon" ? { gorev: "Üye", ad: "", unvan: "", dyy: "" } : { ad: "", gorev: "Personel", dogum: "", adres: "" }); kaydet(); ciz(); },
     satSil: async el => { const L = listeAl(el.dataset.g), x = L[+el.dataset.n]; if (!x || !await onay((x.ad || x.mudur || "Bu satır") + " listeden çıkarılsın mı?", true)) return; L.splice(+el.dataset.n, 1); kaydet(); ciz(); },
     kisiDeg: kisiDegAc, kisiDegUygula, ogrYenile: ogrYenileAc, ogrYenileUygula,
-    adaySec: el => { const y = document.getElementById("svYeni"), dd = document.getElementById("svYD"); if (y) y.value = el.dataset.ad; if (dd && !dd.value) dd.value = el.dataset.dg || ""; }, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
+    adaySec: el => { const y = document.getElementById("svYeni"); if (y) { y.value = el.dataset.ad; yeniDoldur(); } }, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
     jsonVer: async () => { const j = JSON.stringify({ app: "scu-sivil-plan", v: 1, at: new Date().toISOString(), veri: D() }); if (await dosyaKaydet("Sivil_Savunma_Plani_" + (D().donem || "") + ".json", j, "application/json")) toast("Plan dosyası kaydedildi (GİZLİ – paylaşmayın)."); },
     jsonAl: () => { let i = document.getElementById("svDosya"); if (!i) { i = document.createElement("input"); i.type = "file"; i.id = "svDosya"; i.accept = ".json,application/json"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", async () => { const f = i.files[0]; i.value = ""; if (!f) return; try { const j = JSON.parse(await f.text()); if (S.sivil && !await onay("Mevcut plan bu dosyadakiyle değiştirilsin mi?", true)) return; planAl(j); } catch (e) { toast("Dosya okunamadı."); } }); } i.click(); }
   };
