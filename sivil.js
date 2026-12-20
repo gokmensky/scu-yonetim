@@ -188,6 +188,7 @@
       return R.length ? tablo(R, ["EKİBİ", "ADI SOYADI", "EKİPTEKİ GÖREVİ", "UNVANI"]) : '<p class="bos">(İSG sekmesindeki acil durum ekipleri burada listelenir.)</p>';
     }
     if (t === "envanter:yangin") return "";
+    if (a[0] === "kat") return katBlok(a[1], a[2]);
     if (a[0] === "resim") return a.slice(1).join(":").split("|").map(f => '<img class="rs" src="' + E(resimUrl(f)) + '" alt="' + E(f) + '" onerror="this.outerHTML=\'<p class=bos>Çizim dosyası yok: ' + E(f) + '</p>\'">').join("");
     return null;
   }
@@ -215,7 +216,34 @@
   }
   const sayfaIc = (p, i) => '<div class="gz">GİZLİ</div><div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span>GİZLİ</span><b>' + (i + 1) + "</b></div>";
   function ozet(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); }
-  const sayfaOzet = (p, i) => ozet(sayfaIc(p, i).replace(/ onerror="[^"]*"/g, ""));
+  let OZM = false;
+  const sayfaOzet = (p, i) => { OZM = true; try { return ozet(sayfaIc(p, i).replace(/ onerror="[^"]*"/g, "")); } finally { OZM = false; } };
+  /* Planlar bölümündeki güncel kat planları (acil kaçış planı) */
+  const BINA_VARS = [["okul", "Okul binası", [["bodrum", "Bodrum kat"], ["zemin", "Zemin kat"], ["kat1", "1. kat"], ["kat2", "2. kat"]]], ["pans", "Pansiyon binası", [["bodrum", "Bodrum kat"], ["zemin", "Zemin kat"], ["kat1", "1. kat"], ["kat2", "2. kat"], ["kat3", "3. kat"]]], ["spor", "Spor salonu binası", [["alt", "Alt kat (spor salonu)"], ["ust", "Üst kat (konferans salonu)"]]]];
+  function binaListe() { return (SU.katListe && SU.katListe.length ? SU.katListe : BINA_VARS.map(b => ({ k: b[0], ad: b[1], floors: b[2] }))); }
+  async function katYukle() {
+    if (SU.katYuk) return; SU.katYuk = true;
+    try { const P = window.parent; if (P.__planHazirla) await P.__planHazirla(); const L = (P.__planListe && P.__planListe()) || []; const M = {};
+      L.forEach(b => b.floors.forEach(([f, fa]) => { const r = P.__planKatSvg && P.__planKatSvg(b.k, f); if (r && r.s && r.w > 0) M[b.k + "/" + f] = { s: r.s, w: r.w, h: r.h, bina: b.ad, kat: fa, oz: ozet(r.s) }; }));
+      SU.katListe = L; SU.kat = M; } catch (e) { SU.kat = {}; }
+    if (["sivil", "sabotaj", "yangin"].includes(U.tab)) ciz();
+  }
+  function katBlok(b, f) {
+    if (!SU.kat) { katYukle(); return '<p class="bos">Kat planı yükleniyor…</p>'; }
+    const r = SU.kat[b + "/" + f]; if (!r) return '<p class="bos">[Kat planı bulunamadı – Planlar bölümünde bu kat çizilmemiş]</p>';
+    if (OZM) return "<i>kat:" + b + "/" + f + ":" + r.oz + "</i>";
+    let svg = r.s, w = r.w, h = r.h;
+    if (w > h * 1.1) { const ic = svg.replace(/^<svg /, '<svg x="0" y="0" '); svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + h + " " + w + '" width="' + h + '" height="' + w + '"><g transform="translate(' + h + ' 0) rotate(90)">' + ic + "</g></svg>"; const t = w; w = h; h = t; }
+    return '<img class="rs svkat" width="' + Math.round(w) + '" height="' + Math.round(h) + '" alt="' + E(r.bina + " – " + r.kat) + '" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '">';
+  }
+  function katSayfalari(ek, bas) {
+    const R = []; binaListe().forEach(b => b.floors.forEach(([f, fa]) => { if (SU.kat && !SU.kat[b.k + "/" + f]) return; R.push({ id: "k_" + b.k + "_" + f + "_" + Date.now().toString(36).slice(-3), ek: ek, baslik: (ek ? ek + " " : "") + b.ad + " – " + fa, metin: (bas ? "# " + bas + "\n" : "") + "## " + TU(b.ad) + " – " + TU(fa) + "\n{{kat:" + b.k + ":" + f + "}}" }); }));
+    return R;
+  }
+  function binaMetni() {
+    const L = binaListe(), kat = b => b.floors.map(x => x[1].toLocaleLowerCase("tr-TR").replace(/\s*\((.+)\)/, " – $1")), birles = a => a.length > 1 ? a.slice(0, -1).join(", ") + " ve " + a[a.length - 1] : a.join("");
+    return "Okul yerleşkesi " + L.length + " binadan oluşmaktadır: " + L.map(b => b.ad + " (" + birles(kat(b)) + ")").join(", ") + ".";
+  }
   function degisenler() { const d = D(); return d.sayfalar.map((p, i) => ({ p, i })).filter(o => { const b = d.basim[o.p.id]; return !b || b.h !== sayfaOzet(o.p, o.i); }); }
   function hepsiBasildi(ids) { const d = D(), t = new Date().toISOString().slice(0, 10); d.sayfalar.forEach((p, i) => { if (!ids || ids.includes(p.id)) d.basim[p.id] = { h: sayfaOzet(p, i), t }; }); }
 
@@ -226,7 +254,7 @@
     ".ss table{width:100%;border-collapse:collapse;margin:.3em 0 .6em;font-size:.93em}.ss table.ct th,.ss table.ct td{border:1px solid #000;padding:2px 4px;vertical-align:middle}.ss table.ct th{font-weight:bold;text-align:center;background:#f2f2f2;font-size:1em}" +
     ".ss table.per td{height:9mm}.ss table.onay td{text-align:center;height:30mm}.ss table.kv{width:auto}.ss table.kv td{border:0;padding:1px 6px 1px 0;font-weight:bold}" +
     ".ss .svz{margin-top:8mm;page-break-inside:avoid}.ss .svz.sag{display:flex;flex-direction:column;align-items:flex-end}.ss .svz.izg{display:grid;grid-template-columns:repeat(3,1fr);gap:9mm 6mm}.ss .svz.iki{display:flex;justify-content:space-between}" +
-    ".ss .svi{text-align:center;min-width:52mm}.ss .sva{padding-top:12mm}.ss .svdt{text-align:center;min-width:52mm}.ss .rs{display:block;max-width:100%;max-height:242mm;margin:0 auto}.ss .bos{color:#777;font-style:italic;text-align:center}" +
+    ".ss .svi{text-align:center;min-width:52mm}.ss .sva{padding-top:12mm}.ss .svdt{text-align:center;min-width:52mm}.ss .rs{display:block;max-width:100%;max-height:242mm;margin:0 auto}.ss img.svkat{width:auto;height:auto;max-width:100%;max-height:236mm;object-fit:contain}.ss .bos{color:#777;font-style:italic;text-align:center}" +
     ".ss .kapak{border:3px solid #000;height:240mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12mm 6mm;text-align:center;font-weight:bold;box-sizing:border-box}.ss .kb1{font-size:17pt;line-height:1.3}.ss .kb2{font-size:20pt}.ss .kb3{font-size:15pt}.ss .kb4{font-size:16pt}";
   const ON_CSS = "#svA .sy.ss{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);padding-left:0;margin:0 auto;transform-origin:top left}" +
     ".svd{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:14px;align-items:start}@media(max-width:860px){.svd{grid-template-columns:1fr}}" +
@@ -353,6 +381,13 @@
     isgSenk: () => { const d = D(), G = S.gorev || {}, yd = g => /yard/i.test(g || "") ? "Ekip Başı Yrd." : /başkan/i.test(g || "") ? "Ekip Başı" : "Ekip Personeli", sira = x => /yard/i.test(x.gorev || "") ? 1 : /başkan/i.test(x.gorev || "") ? 0 : 2; let n = 0;
       ["sondurme", "kurtarma", "koruma", "ilkyardim"].forEach(k => { const L = ((G[k] && G[k].kisi) || []).filter(x => x.ad); if (!L.length || !d.servis[k]) return; const eski = d.servis[k].kisi, bul = ad => eski.find(x => AN(x.ad) === AN(ad)) || planda(ad);
         d.servis[k].kisi = L.slice().sort((a, b) => sira(a) - sira(b)).map(x => { const o = bul(x.ad); return { ad: x.ad, gorev: yd(x.gorev), adres: o.adres || "", isTel: o.isTel || (d.kurum || {}).tel || "", tel: x.tel || o.tel || "" }; }); n++; }); return n; },
+    katPlan: () => { const d = D(); let ilk = -1, ek = "", bas = ""; const kalan = [];
+      d.sayfalar.forEach((p, i) => { if (/\{\{resim:ek1-[1-4]\.jpg\}\}/.test(p.metin)) { if (ilk < 0) { ilk = kalan.length; ek = p.ek || ""; const m = /^# (.+)$/m.exec(p.metin); bas = m ? m[1] : ""; } } else kalan.push(p); });
+      if (ilk < 0) return 0; if (PK() === "sivil" && !bas) bas = "EK-1 BİNA KAT YERLEŞİM PLANI"; kalan.splice(ilk, 0, ...katSayfalari(ek, bas)); d.sayfalar = kalan; SU.sid = ""; return 1; },
+    binaDuzelt: () => { let n = 0; const t = binaMetni(); D().sayfalar.forEach(p => { const y = p.metin
+        .replace(/Bina, ?Bodrum,? ?zemin kat, 1\. ?kat ve 2\. ?kattan ibaret olmak üzere bir bloktan oluşmaktadır:?/, t + " Pansiyon ve spor salonu binalarının işgal ettiği saha: [[…… m²]].")
+        .replace(/Betonarme olup bir blok halinde iki katlıdır ve çok pencerelidir\./, "Okul binası, pansiyon binası ve spor salonu betonarme olup ayrı bloklar halindedir ve çok pencerelidir. " + t)
+        .replace(/okul binasının kaç bloktan[^\n]*/i, m => m); if (y !== p.metin) { p.metin = y; n++; } }); return n; },
     sayilar: () => { const c = persSayilar(), d = D(); if (!c) return 0; ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci"].forEach(k => d.sayilar[k] = String(c[k] || "-")); if (SU.ogr && SU.ogr.size) d.sayilar.ogrenci = String(SU.ogr.size); if (c.erkek + c.kadin) { d.sayilar.erkek = String(c.erkek); d.sayilar.kadin = String(c.kadin); } return 1; }
   };
   function denetimler() {
@@ -375,7 +410,7 @@
     const lj = satirlar2(/lojman/i).filter(x => !/lojman bulunmamaktadır/i.test(x.l)); if (lj.length) ek("uyari", "Lojman ifadesi", "Okulda lojman yoksa \"pansiyonda kalan öğrencilere\" olarak değiştirilmeli.", lj.map(x => x.p.id), "lojman", "Pansiyon olarak düzelt");
     if (PK() === "sivil") {
       const jv = satirlar2(/jeneratör[^.]*bulunmaktadır|1 adet jeneratör/i), jy = satirlar2(/jeneratör temin|jeneratör yok/i); if (jv.length && jy.length) ek("uyari", "Jeneratör bilgisi çelişkili", "Bir sayfada jeneratör var, diğerinde temin edilmeli yazıyor. Müessese çevre krokisinde (EK-2) jeneratör J harfiyle gösterildiğinden \"temin edilmelidir\" ifadeleri düzeltilmeli.", jv.concat(jy).map(x => x.p.id));
-      const k2 = satirlar2(/iki katlı/i), bd = satirlar2(/Bodrum/); if (k2.length && bd.length) ek("uyari", "Kat sayısı çelişkili", "Bir sayfada bina \"iki katlı\", başka sayfada \"bodrum, zemin, 1. ve 2. kat\" yazıyor. Kroki (EK-1) ile uyumlu olacak şekilde düzeltilmeli.", k2.concat(bd).map(x => x.p.id));
+      const k2 = satirlar2(/iki katlı/i), bd = satirlar2(/Bodrum/); const bb = satirlar2(/bir bloktan oluşmaktadır|bir blok halinde/i); if (bb.length || (k2.length && bd.length)) ek("hata", "Bina bilgileri yalnız okul binasına göre yazılmış", "Plan tek bloklu okul binasına göre hazırlanmış; pansiyon binası ve spor salonu yok, kat sayıları da sayfalar arasında çelişkili. Düğme bina ve kat bilgilerini Planlar bölümündeki üç binaya göre yeniden yazar (pansiyon ve spor salonu alanını siz doldurursunuz).", bb.concat(k2, bd).map(x => x.p.id), "binaDuzelt", "3 binaya göre düzelt");
       const sg = satirlar2(/Sığınak Yeri\s+\d+\s*kişi/i); if (sg.length) { const kap = [...sg[0].l.matchAll(/Sığınak Yeri\s+(\d+)\s*kişi/gi)].reduce((a, m) => a + +m[1], 0), sy = d.sayilar, top = ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci", "ogrenci"].reduce((a, k) => a + (parseInt(sy[k], 10) || 0), 0); if (kap && top && kap < top) ek("hata", "Sığınma yeri kapasitesi yetersiz", "Toplam kapasite " + kap + " kişi, okul mevcudu " + top + " kişi.", sg.map(x => x.p.id)); }
       const top = ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci", "ogrenci"].reduce((a, k) => a + (parseInt(d.sayilar[k], 10) || 0), 0), n3 = satirlar2(/399 kişiye kadar/); if (n3.length && top > 399) ek("uyari", "Servis tablosu notu okul mevcuduyla uyuşmuyor", "Not 399 kişiye kadar olan okullar için; mevcut " + top + " kişi. Örnek planda 400–599 kişilik okullar için daha kalabalık servisler öngörülüyor.", n3.map(x => x.p.id));
       SV().forEach(k => { const L = d.servis[k].kisi; if (!L.some(x => basMi(x.gorev))) ek("hata", d.servis[k].ad + ": ekip başı/amir yok", "Her serviste bir ekip başı (kontrol merkezinde servis amiri) bulunmalı.", sayfalarda(grupRx(k)).map(o => o.p.id)); });
@@ -399,6 +434,9 @@
       const f = (d.servis.fiziki || { kisi: [] }).kisi.length, t = (d.servis.teknik || { kisi: [] }).kisi.length; if (f + t < 7) ek("hata", "Koruma grupları en az 7 kişi olmalı", "Fiziki koruma (" + f + ") ve teknik koruma (" + t + ") grupları birlikte en az 7 kişiden oluşmalı.", sayfalarda(/\{\{tablo:grup:/).map(o => o.p.id));
       if (!(d.servis.amir && d.servis.amir.kisi.length)) ek("hata", "Koruma ve güvenlik amiri belirlenmemiş", "Genellikle bir müdür yardımcısı görevlendirilir (Ekipler ve görevliler bölümünden).", sayfalarda(/\{\{grup:amir\}\}/).map(o => o.p.id));
     }
+    const eskiK = d.sayfalar.filter(p => /\{\{resim:ek1-[1-4]\.jpg\}\}/.test(p.metin));
+    if (eskiK.length) { if (!SU.kat) katYukle(); const n = SU.kat ? Object.keys(SU.kat).length : 0;
+      ek("hata", "Kat planları eski (taranmış, yalnız okul binası)", "Bu sayfalardaki kat planları eski taramalar ve pansiyon ile spor salonunu içermiyor. Düğme bunların yerine Planlar bölümünde hazırladığımız güncel acil kaçış planlarını koyar" + (n ? " (" + n + " kat: okul, pansiyon ve spor salonu)" : "") + "; planlarda yaptığınız değişiklikler bu sayfalara kendiliğinden yansır.", eskiK.map(p => p.id), n ? "katPlan" : null, "Güncel kat planlarını koy"); }
     // kişiler ve sayılar
     if (SU.pers && SU.pers.size) { const L = yabancilar().filter(x => x.du !== "ogryok"), O = yabancilar().filter(x => x.du === "ogryok"), us = uyariSayfalari();
       if (L.length) ek("uyari", L.length + " kişi personel listesinde yok / ayrılmış", L.map(x => x.ad).join(", "), [...us]);
@@ -583,6 +621,7 @@
       return '<section class="panel"><h2>' + E(PT().ad) + '</h2><p>Plan bu cihazda yok. Daha önce kaydettiğiniz plan dosyasını (.json) yükleyin; plan İSG verisiyle birlikte saklanır ve eşitlenir.</p><div class="toolbar"><button class="btn pri" data-sv="jsonAl">Plan dosyası yükle</button></div></section>';
     }
     const d = duzenle(D());
+    if (!SU.kat) katYukle();
     if (!SU.persYuk) { SU.persYuk = true; persYukle().then(() => { if (U.tab === pk) ciz(); }); }
     else if (SU.pers && SU.pers.size && !SU["esit_" + pk]) { SU["esit_" + pk] = true; setTimeout(async () => { if (PK() !== pk) return; await esitle(true); if (U.tab === pk) ciz(); }, 0); }
     try { SU.den = denetimler(); SU.denHata = ""; } catch (e) { SU.den = []; SU.denHata = e && e.stack || String(e); console.warn(e); }
