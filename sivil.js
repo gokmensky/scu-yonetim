@@ -177,7 +177,7 @@
     ".svk table input{width:100%;min-width:90px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:inherit;font-size:13.5px;background:var(--surface)}.svk h3{margin:18px 0 6px;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.svk h3 .sp{flex:1}" +
     ".svk .yer{font-size:12.5px;color:var(--muted);margin:0 0 6px}.svk .yer button{border:0;background:none;color:var(--info,#2563A8);cursor:pointer;text-decoration:underline;padding:0 3px;font:inherit}.svtas{color:var(--err);font-weight:700}" +
     ".sved textarea{width:100%;min-height:52vh;font:13px/1.45 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;box-sizing:border-box}.svipu{font-size:12.5px;color:var(--muted);line-height:1.5}.svipu code{background:var(--surface2);padding:0 3px;border-radius:3px}" +
-    ".ss .svyok{background:#FFE08A;box-shadow:0 0 0 1px #D97706;color:#7A2E00;border-radius:2px}.svyokI{background:#FFF3C4!important;border-color:#D97706!important}.svrozet{display:inline-block;font-size:11.5px;font-weight:700;color:#7A2E00;background:#FFE08A;border-radius:10px;padding:1px 8px;margin-left:6px;white-space:nowrap}.svuyari{border:1px solid #D97706;background:#FFF8E1;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:#3d2a00}.svuyari button{margin:3px 4px 0 0}.svl .uy{color:#B45309;font-weight:700}.svyan{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}@media(max-width:1100px){.svyan{grid-template-columns:1fr}}.svyanI{min-width:0}.svyanA{position:sticky;top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}.gdb{margin:0 0 4px;font-size:16px}.gdf{display:flex;flex-wrap:wrap;gap:4px}.gdf button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:2px 8px;cursor:pointer;color:var(--ink)}.gdf button[aria-pressed=true]{background:var(--ink);color:var(--paper,#fff);border-color:var(--ink)}.gdt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}.gdl{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:120px;border-top:1px solid var(--line)}.gdl>li{border-bottom:1px solid var(--line)}.gdl>li>button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:6px 2px;cursor:pointer;font:inherit;font-size:13.5px;text-align:left;color:var(--ink)}.gdl>li.ac>button{font-weight:700}.gdn{min-width:24px;height:22px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}.gdn.c0{background:#FBD5D5;color:#8A1C1C}.gdn.c1{background:#DCF2E3;color:#1D5E33}.gdn.c3{background:#FFE7B3;color:#7A4A00}.gda{flex:1}.gda.svyok{background:#FFE08A;color:#7A2E00;border-radius:3px;padding:0 3px}.gdk{font-size:11.5px;color:var(--muted);white-space:nowrap}.gdd{font-size:12.5px;padding:0 4px 8px 34px}.gdd ul{margin:2px 0 6px;padding-left:16px}.svdeg li{margin:3px 0}.svfark ins{background:var(--ok-soft);text-decoration:none}.svfark del{background:var(--err-soft)}";
+    ".ss .svyok{background:#FFE08A;box-shadow:0 0 0 1px #D97706;color:#7A2E00;border-radius:2px}.svyokI{background:#FFF3C4!important;border-color:#D97706!important}.svrozet{display:inline-block;font-size:11.5px;font-weight:700;color:#7A2E00;background:#FFE08A;border-radius:10px;padding:1px 8px;margin-left:6px;white-space:nowrap}.svuyari{border:1px solid #D97706;background:#FFF8E1;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:#3d2a00}.svuyari button{margin:3px 4px 0 0}.svl .uy{color:#B45309;font-weight:700}.svyan{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}@media(max-width:1100px){.svyan{grid-template-columns:1fr}}.svyanI{min-width:0}.svyanA{position:sticky;top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}.gdb{margin:0 0 4px;font-size:16px}.gdf{display:flex;flex-wrap:wrap;gap:4px}.gdf button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:2px 8px;cursor:pointer;color:var(--ink)}.gdf button[aria-pressed=true]{background:var(--ink);color:var(--paper,#fff);border-color:var(--ink)}.gdt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}.gdl{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:120px;border-top:1px solid var(--line)}.gdl>li{border-bottom:1px solid var(--line)}.gdl>li>button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:6px 2px;cursor:pointer;font:inherit;font-size:13.5px;text-align:left;color:var(--ink)}.gdl>li.ac>button{font-weight:700}.gdn{min-width:24px;height:22px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}.gdn.c0{background:#FBD5D5;color:#8A1C1C}.gdn.c1{background:#DCF2E3;color:#1D5E33}.gdn.c3{background:#FFE7B3;color:#7A4A00}.gda{flex:1}.gda.svyok{background:#FFE08A;color:#7A2E00;border-radius:3px;padding:0 3px}.gdk{font-size:11.5px;color:var(--muted);white-space:nowrap}.gdd{font-size:12.5px;padding:0 4px 8px 34px}.gdd ul{margin:2px 0 6px;padding-left:16px}.svaday{margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:8px}.svaday div{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.svaday small{color:var(--muted);font-weight:400}.svdeg li{margin:3px 0}.svfark ins{background:var(--ok-soft);text-decoration:none}.svfark del{background:var(--err-soft)}";
   function cssEkle() { if (document.getElementById("svCss")) return; const st = document.createElement("style"); st.id = "svCss"; st.textContent = SCSS + ON_CSS; document.head.appendChild(st); }
 
   /* sayfaya sığdırma: içerik taşarsa yazı boyutunu küçült */
@@ -282,7 +282,7 @@
     const L = yabancilar(); if (!L.length) return oh ? '<div class="svuyari">' + oh + "</div>" : "";
     const no = L.filter(x => x.du === "ogryok").length;
     return '<div class="svuyari"><b>' + L.length + " isim</b> güncel listelerde yok" + (no ? " (" + no + " öğrenci güncel öğrenci listesinde yok, mezun ya da ayrılmış olabilir)" : "") + ". Sayfalarda <span class=\"svrozet\" style=\"margin:0\">sarı</span> görünürler (çıktıda renk olmaz). Değiştirmek için isme tıklayın:<br>" +
-      L.map(x => '<button class="btn sm" data-sv="kisiDeg" data-ad="' + E(x.ad) + '" title="' + E(DURUM_AD[x.du] + " · " + x.yer.join(", ")) + '">' + E(x.ad) + (x.du === "ayrildi" ? " (ayrılmış)" : x.du === "ogryok" ? " (öğrenci)" : "") + "</button>").join("") + oh + "</div>";
+      L.map(x => '<button class="btn sm" data-sv="kisiDeg" data-ad="' + E(x.ad) + '" title="' + E(DURUM_AD[x.du] + " · " + x.yer.join(", ")) + '">' + E(x.ad) + (x.du === "ayrildi" ? " (ayrılmış)" : x.du === "ogryok" ? " (öğrenci)" : "") + "</button>").join("") + (no ? '<div style="margin-top:6px"><button class="btn sm pri" data-sv="ogrYenile">Eskimiş ' + no + ' öğrenciyi yenile (10. sınıf ve yurt öncelikli)</button></div>' : "") + oh + "</div>";
   }
   function uyariSayfalari() {
     const S2 = new Set(); if (!SU.pers || !SU.pers.size) return S2;
@@ -292,7 +292,7 @@
   async function persYukle() {
     const L = await personelListe(), bug = new Date().toISOString().slice(0, 10), M = new Map();
     L.forEach(p => { if (p && p.ad) M.set(AN(p.ad), { p, ayr: !!(p.ayrilis && p.ayrilis < bug) }); });
-    SU.pers = M; if (!SU.ogr) await ogrYukle(); return L;
+    SU.pers = M; if (!SU.ogr) await ogrYukle(); await yurtYukle(); return L;
   }
   function vSayfa() {
     const d = D(), L = d.sayfalar, ara = NR(SU.ara);
@@ -481,8 +481,55 @@
       '<div class="grid3" style="grid-template-columns:1fr 1fr"><label>Görevden ayrılan<select id="svEski" style="width:100%"><option value="">Seçin…</option>' + ad.map(a => '<option value="' + E(a) + '">' + E(a) + "</option>").join("") + '</select></label><label>Yerine gelen<input id="svYeni" list="svTumDl" style="width:100%" placeholder="Ad SOYAD"></label></div>' +
       '<div id="svGor" class="svipu"></div><div class="grid3"><label>Unvanı (boşsa eskisi kalır)<input id="svYU" style="width:100%"></label><label>Doğum tarihi (gg/aa/yyyy)<input id="svYD" style="width:100%"></label><label>Ev adresi<input id="svYA" style="width:100%"></label></div><p class="svipu">Unvan, doğum tarihi ve adres boş kalırsa <b>Personel bilgilerinden</b> otomatik doldurulmaya çalışılır.</p>',
       '<button class="btn" data-a="dlgKapat">Vazgeç</button><button class="btn pri" data-sv="kisiDegUygula">Değiştir</button>');
-    const se = document.getElementById("svEski"), gos = () => { const g = kisiGorevleri(se.value); document.getElementById("svGor").innerHTML = g.length ? "Görevleri: " + g.map(E).join(" · ") : ""; };
+    const se = document.getElementById("svEski"), gos = () => { const g = kisiGorevleri(se.value); document.getElementById("svGor").innerHTML = (g.length ? "Görevleri: " + g.map(E).join(" · ") : "") + (g.some(x => /öğrenci/i.test(x)) ? adayKutu(se.value) : ""); };
     se.addEventListener("change", gos); if (on) { se.value = on; gos(); document.getElementById("svYeni").focus(); }
+  }
+  /* yerine öğrenci önerisi: önce 10. sınıf ve yurtta kalanlar (plan dönemi boyunca okulda kalacakları için) */
+  const sinifNo = s => parseInt(String(s || ""), 10) || 0;
+  async function yurtYukle() { if (SU.yurt) return; try { const L = await window.parent.__pansOgrenciler(); SU.yurt = new Map((L || []).map(o => [AN(o.ad), o])); } catch (e) { SU.yurt = new Map(); } }
+  function plandakiOgr() { const d = D(), P = new Set(); SERV.forEach(k => d.servis[k].kisi.forEach(x => P.add(AN(x.ad)))); d.siginak.forEach(x => P.add(AN(x.ad))); return P; }
+  function adaylar(eskiAd, haric) {
+    const P = plandakiOgr(), R = [], ey = SU.yurt && SU.yurt.get(AN(eskiAd || "")), ec = ey && ey.c || "";
+    (SU.ogr || new Map()).forEach((o, k) => {
+      if (P.has(k) || (haric && haric.has(k)) || (SU.pers && SU.pers.has(k))) return;
+      const sn = sinifNo(o.sinif), y = SU.yurt && SU.yurt.get(k), c = (y && y.c) || "";
+      let p = sn === 10 ? (y ? 0 : 1) : y ? (sn === 9 ? 2 : sn === 11 ? 2.6 : 5) : sn === 9 ? 3 : sn === 11 ? 4 : 6;
+      if (ec && c && c !== ec) p += 0.5;
+      R.push(Object.assign({}, o, { k, sn, yurt: !!y, c, p }));
+    });
+    return R.sort((a, b) => a.p - b.p || a.ad.localeCompare(b.ad, "tr"));
+  }
+  const adayEtiket = a => E(a.sinif) + (a.yurt ? " · yurtta" : "") + (a.c ? " · " + (a.c === "K" ? "kız" : "erkek") : "");
+  function adayKutu(eskiAd) {
+    if (!SU.ogr || !SU.ogr.size) return '<p class="svipu">Öğrenci listesi okunamadığı için öneri yapılamıyor.</p>';
+    const L = adaylar(eskiAd).slice(0, 14); if (!L.length) return "";
+    return '<div class="svaday"><b>Önerilen öğrenciler</b> <span class="svipu">(önce 10. sınıf ve yurtta kalanlar; plana henüz girmemiş olanlar)</span><div>' +
+      L.map(a => '<button class="btn sm" data-sv="adaySec" data-ad="' + E(a.ad) + '" data-dg="' + E(a.dogum) + '"' + (a.sn === 10 || a.yurt ? ' style="border-color:#2E7D4F"' : "") + ">" + E(a.ad) + ' <small>' + adayEtiket(a) + "</small></button>").join("") + "</div></div>";
+  }
+  function eskiOgrenciler() {
+    const d = D(), R = [];
+    SERV.forEach(k => d.servis[k].kisi.forEach((x, n) => { if (persDurum(x.ad, x.gorev) === "ogryok") R.push({ k, n, x }); }));
+    return R;
+  }
+  function ogrYenileAc() {
+    if (!SU.ogr || !SU.ogr.size) return toast("Öğrenci listesi okunamadı.");
+    const L = eskiOgrenciler(); if (!L.length) return toast("Plandaki öğrencilerin hepsi güncel listede.");
+    const al = new Set();
+    const sat = L.map((o, i) => {
+      const A = adaylar(o.x.ad, al), ilk = A[0]; if (ilk) al.add(ilk.k);
+      return "<tr><td>" + E(D().servis[o.k].ad) + "</td><td>" + E(o.x.ad) + '</td><td><select data-svoy="' + i + '" style="width:100%"><option value="">— değiştirme —</option>' +
+        A.slice(0, 40).map(a => '<option value="' + E(a.ad) + '"' + (ilk && a.k === ilk.k ? " selected" : "") + ">" + E(a.ad) + " (" + adayEtiket(a) + ")</option>").join("") + "</select></td></tr>";
+    }).join("");
+    window.__svOy = L;
+    dlg("Eskimiş öğrencileri yenile", "<p>Güncel öğrenci listesinde bulunmayan <b>" + L.length + " öğrenci</b> için yerine geçecek öğrenciler önerildi. Öneriler önce <b>10. sınıf</b> ve <b>yurtta kalan</b> öğrencilerden, mümkünse aynı cinsiyetten seçilir; aynı öğrenci iki kez önerilmez. İstediğinizi değiştirebilir ya da \"değiştirme\" seçebilirsiniz.</p>" +
+      '<div style="overflow:auto;max-height:55vh"><table class="l"><thead><tr><th>Servis</th><th>Listede olmayan öğrenci</th><th>Yerine</th></tr></thead><tbody>' + sat + "</tbody></table></div>",
+      '<button class="btn" data-a="dlgKapat">Vazgeç</button><button class="btn pri" data-sv="ogrYenileUygula">Seçilenleri yerleştir</button>', true);
+  }
+  function ogrYenileUygula() {
+    const L = window.__svOy || [], d = D(), once = new Map(d.sayfalar.map((p, i) => [p.id, sayfaOzet(p, i)])); let n = 0; const kul = new Set();
+    document.querySelectorAll("[data-svoy]").forEach(s2 => { const o = L[+s2.dataset.svoy], yeni = s2.value; if (!o || !yeni || kul.has(AN(yeni))) return; kul.add(AN(yeni)); const og = SU.ogr.get(AN(yeni)) || {}; Object.assign(o.x, { ad: og.ad || yeni, gorev: o.x.gorev || "Öğrenci", dogum: og.dogum || "", adres: "" }); n++; });
+    kaydet(); dlgKapa();
+    sonucGoster("Öğrenciler yenilendi", n + " öğrenci yerleştirildi. Ev adreslerini Ekipler bölümünden ekleyebilirsiniz.", d.sayfalar.map((p, i) => ({ p, i })).filter(o => once.get(o.p.id) !== sayfaOzet(o.p, o.i)));
   }
   function planda(ad) { const d = D(), n = NR(ad); let r = null; SERV.concat(["_s"]).forEach(k => (k === "_s" ? d.siginak : d.servis[k].kisi).forEach(x => { if (!r && NR(x.ad) === n && (x.dogum || x.adres)) r = x; })); return r || {}; }
   async function personelListe() {
@@ -611,7 +658,8 @@
     gdAc: el => { SU.gac = SU.gac === el.dataset.k ? "" : el.dataset.k; panelYenile(); },
     satEkle: el => { const L = listeAl(el.dataset.g); L.push(el.dataset.g === "protokol" ? { kurum: "", mudur: "", tel: "" } : el.dataset.g === "onay" ? { makam: "", ad: "", unvan: "", tarih: "" } : el.dataset.g === "komisyon" ? { gorev: "Üye", ad: "", unvan: "", dyy: "" } : { ad: "", gorev: "Personel", dogum: "", adres: "" }); kaydet(); ciz(); },
     satSil: async el => { const L = listeAl(el.dataset.g), x = L[+el.dataset.n]; if (!x || !await onay((x.ad || x.mudur || "Bu satır") + " listeden çıkarılsın mı?", true)) return; L.splice(+el.dataset.n, 1); kaydet(); ciz(); },
-    kisiDeg: kisiDegAc, kisiDegUygula, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
+    kisiDeg: kisiDegAc, kisiDegUygula, ogrYenile: ogrYenileAc, ogrYenileUygula,
+    adaySec: el => { const y = document.getElementById("svYeni"), dd = document.getElementById("svYD"); if (y) y.value = el.dataset.ad; if (dd && !dd.value) dd.value = el.dataset.dg || ""; }, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
     jsonVer: async () => { const j = JSON.stringify({ app: "scu-sivil-plan", v: 1, at: new Date().toISOString(), veri: D() }); if (await dosyaKaydet("Sivil_Savunma_Plani_" + (D().donem || "") + ".json", j, "application/json")) toast("Plan dosyası kaydedildi (GİZLİ – paylaşmayın)."); },
     jsonAl: () => { let i = document.getElementById("svDosya"); if (!i) { i = document.createElement("input"); i.type = "file"; i.id = "svDosya"; i.accept = ".json,application/json"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", async () => { const f = i.files[0]; i.value = ""; if (!f) return; try { const j = JSON.parse(await f.text()); if (S.sivil && !await onay("Mevcut plan bu dosyadakiyle değiştirilsin mi?", true)) return; planAl(j); } catch (e) { toast("Dosya okunamadı."); } }); } i.click(); }
   };
