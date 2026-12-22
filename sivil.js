@@ -158,9 +158,14 @@
     const ih = (+kad && +mev >= 0 && !isNaN(+mev)) ? Math.max(0, +kad - +mev) : ""; return { ad: r[0], kadro: kad, mevcut: mev, ihtiyac: ih === "" ? "-" : ih ? String(ih) : "-", yer, oto: !!o, var: !!(mev || kad) }; }); }
   function ek8Tablo() { const L = ek8Satirlar().filter(x => x.var); if (!L.length) return '<p class="bos">[Planlar bölümünde yangın tüpü/dolabı işaretlenmemiş; Kurum ve plan bilgileri → EK-8 bölümünden girin.]</p>';
     return tablo(L.map(x => [E(x.ad), '<div style="text-align:center">' + E(x.kadro) + "</div>", '<div style="text-align:center">' + E(x.mevcut) + "</div>", '<div style="text-align:center">' + E(x.ihtiyac) + "</div>", E(x.yer) || (EKRAN ? '<mark class="svdog">yeri yazılmamış</mark>' : "")]), ["CİNSİ", "KADRO", "MEVCUT", "İHTİYAÇ", "BULUNDUĞU YERLER"]); }
+  /* ekip listesi: önce planın kendi servisi (kullanıcının düzenlediği), yoksa sivil savunma planı, en son İSG ekibi */
+  function ekipL(isg, sv) { const d = D(), dolu = L => (L || []).filter(x => x && x.ad);
+    let a = dolu((d.servis[isg] || {}).kisi); if (!a.length && sv) a = dolu((d.servis[sv] || {}).kisi);
+    if (!a.length && sv && S.sivil && S.sivil !== d && S.sivil.servis) a = dolu((S.sivil.servis[sv] || {}).kisi);
+    if (!a.length) a = dolu(S.gorev && S.gorev[isg] && S.gorev[isg].kisi); return a; }
   /* Yangın iç düzenlemesi EK-1: MEB yangın iç düzenleme talimatı afişi (yatay) */
   function yanginAfis() {
-    const d = D(), K = d.kurum, m = mudur(), G = (k, sv) => { const a = ((S.gorev && S.gorev[k] && S.gorev[k].kisi) || []).filter(x => x.ad); return a.length ? a : ((d.servis[sv || k] || {}).kisi || []); };
+    const d = D(), K = d.kurum, m = mudur(), ES = { sondurme: "itfaiye", kurtarma: "kurtarma", ilkyardim: "ilkyardim", koruma: "emniyet" }, G = k => ekipL(k, ES[k]);
     const lst = (k, n) => { const L = G(k); let h = ""; for (let i = 0; i < Math.max(n, L.length); i++) h += "<div>" + (i + 1) + "- " + (L[i] ? E(L[i].ad) : "") + "</div>"; return h; };
     const ks = ((d.servis.katsorumlu || {}).kisi || []), bs = ks[0] || {}, by = ks[1] || {}, amir = ((d.servis.amir || {}).kisi || [])[0] || {};
     const r = "color:#C00000;font-weight:bold", bl = "color:#1F3F99;font-weight:bold";
@@ -205,8 +210,8 @@
     if (t === "liste:kontrol" && d.sablon === "zon2027") { const L = d.servis.kontrol.kisi, et = x => { const r = rolu(x.gorev); return r === "amir" ? "Kontrol Merkezi Amiri" : r === "amiry" || /yrd/i.test(x.gorev || "") ? "Kontrol Mrk. Amir Yrd." : "Personel"; };
       return '<table class="kv">' + L.map(x => "<tr><td><b>" + et(x) + "</b></td><td><b>: " + adH(x.ad, x.gorev) + "</b></td></tr>").join("") + "</table>"; }
     if (t === "tablo:yangin9") {
-      const G = S.gorev || {}, al = (isg, sv) => { const a = ((G[isg] && G[isg].kisi) || []).filter(x => x.ad); return a.length ? a : (d.servis[sv] || {}).kisi || []; };
-      const K = [al("sondurme", "itfaiye"), al("kurtarma", "kurtarma"), al("ilkyardim", "ilkyardim"), (d.servis.kontrol || {}).kisi || []], n = Math.max(...K.map(x => x.length));
+      const al = (isg, sv) => ekipL(isg, sv);
+      const K = [al("sondurme", "itfaiye"), al("kurtarma", "kurtarma"), al("ilkyardim", "ilkyardim"), ekipL("kontrol", "kontrol")], n = Math.max(...K.map(x => x.length));
       const hc = x => x ? adH(x.ad, x.gorev) + "<br>(" + (rolu(x.gorev) === "eb" || rolu(x.gorev) === "amir" ? "Ekip Başı" : "Ekip Personeli") + ")" : "";
       const R = []; for (let i = 0; i < n; i++) R.push(["<b>" + (i + 1) + "</b>"].concat(K.map(L => hc(L[i]))));
       return tablo(R, ["S.<br>No", "İtfaiye(Söndürme) Servisi Ekibi<br>Personeli Adı -Soyadı", "Kurtarma Ekibi<br>Personeli Adı -Soyadı", "İlk Yardım Ekibi<br>Personeli Adı -Soyadı", "Kontrol Merkezi ve Karargah Servisi<br>Personeli Adı -Soyadı"], "ct per");
