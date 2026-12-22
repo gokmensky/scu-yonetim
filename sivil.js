@@ -5,9 +5,9 @@
   const SERV_SIVIL = ["kontrol", "itfaiye", "kurtarma", "ilkyardim", "emniyet", "sosyal", "teknik"];
   const SERV_AD = { kontrol: "Kontrol merkezi ve karargah", itfaiye: "İtfaiye", kurtarma: "Kurtarma", ilkyardim: "İlk yardım", emniyet: "Emniyet ve kılavuz", sosyal: "Sosyal yardım", teknik: "Teknik onarım" };
   const PLAN = {
-    sivil: { ad: "Sivil savunma planı", kapak: "SİVİL SAVUNMA PLANI", dosya: "sivil/plan.json", gom: "plan", dad: "Sivil_Savunma", esle: { itfaiye: "sondurme", kurtarma: "kurtarma", ilkyardim: "ilkyardim", emniyet: "koruma" }, amir: "kontrol", ay: 8, ayAd: "Eylül", gruplar: ["komisyon", "siginak", "onay", "protokol"], kis: "SS", grupAd: "servis" },
+    sivil: { ad: "Sivil savunma planı", kapak: "SİVİL SAVUNMA PLANI", dosya: "sivil/plan.json", gom: "plan", dad: "Sivil_Savunma", esle: { itfaiye: "sondurme", kurtarma: "kurtarma", ilkyardim: "ilkyardim", emniyet: "koruma" }, amir: "kontrol", ay: 8, ayAd: "Eylül", gruplar: ["komisyon", "siginak", "onay", "protokol"], kis: "SS", grupAd: "servis", sablon: "zon2027", sablonAd: "Zonguldak İl MEM Lise Sivil Savunma Planı şablonu (2027)" },
     sabotaj: { ad: "Sabotajlara karşı koruma planı", kapak: "SABOTAJLARA KARŞI KORUMA PLANI", dosya: "sivil/sabotaj.json", gom: "sabotaj", dad: "Sabotaj_Koruma", esle: { fiziki: "koruma" }, amir: "amir", ay: 1, ayAd: "Şubat", gruplar: ["onay"], kis: "SB", grupAd: "grup" },
-    yangin: { ad: "Yangın önleme ve söndürme iç düzenlemesi", kapak: "YANGIN ÖNLEME VE SÖNDÜRME İÇ DÜZENLEMESİ", dosya: "sivil/yangin.json", gom: "yangin", dad: "Yangin_Ic_Duzenleme", esle: { sondurme: "sondurme", kurtarma: "kurtarma", koruma: "koruma", ilkyardim: "ilkyardim" }, amir: "amir", ay: 8, ayAd: "Eylül", gruplar: ["onay", "protokol"], kis: "YD", grupAd: "ekip" }
+    yangin: { ad: "Yangın önleme ve söndürme iç düzenlemesi", kapak: "YANGIN ÖNLEME VE SÖNDÜRME İÇ DÜZENLEMESİ", dosya: "sivil/yangin.json", gom: "yangin", dad: "Yangin_Ic_Duzenleme", esle: { sondurme: "sondurme", kurtarma: "kurtarma", koruma: "koruma", ilkyardim: "ilkyardim" }, amir: "amir", ay: 8, ayAd: "Eylül", gruplar: ["onay", "protokol"], kis: "YD", grupAd: "ekip", sablon: "zon2027", gizli: false, sablonAd: "Zonguldak İl MEM Yangın Söndürme İç Düzenleme Talimatı şablonu (2027)" }
   };
   const ISG_AD = { sondurme: "Söndürme", kurtarma: "Kurtarma", ilkyardim: "İlk yardım", koruma: "Koruma" };
   const SU = window.__svU || (window.__svU = { alt: "sayfa", sid: "", ara: "", yuk: false });
@@ -105,17 +105,28 @@
 
   /* ---------- işleme ---------- */
   const basMi = g => /başı|başkan|amiri|amir$/i.test(g || "") && !/yrd|yard/i.test(g || "");
-  function kurulus(k) {
+  const ZK = { tali: "ilce", emniyet: "ilce", polis: "", mahalle: "", alan: "", mesaiKis: "mesai", mesaiYaz: "", siginak: "", siginakKap: "", yakitTup: "", emniyetTel: "", memTel: "", sicil: null };
+  Object.keys(ZK).forEach(k => { if (ZK[k] === null) delete ZK[k]; });
+  const rolu = g => { g = String(g || ""); return /takım/i.test(g) ? "takim" : /amir/i.test(g) && /yrd|yard/i.test(g) ? "amiry" : /amir/i.test(g) ? "amir" : /başı|başkan/i.test(g) && !/yrd|yard/i.test(g) ? "eb" : "p"; };
+  function ekipSay(k) { const L = (D().servis[k] || {}).kisi || []; return Math.max(1, L.filter(x => rolu(x.gorev) === "eb").length); }
+  function kurulusZ(k) {
+    const L = (D().servis[k] || {}).kisi || [], c = { amir: 0, amiry: 0, takim: 0, eb: 0, p: 0 }; L.forEach(x => c[rolu(x.gorev)]++);
+    const P = []; if (c.amir) P.push(c.amir + " Kişi Servis Amiri"); if (c.amiry) P.push(c.amiry + " kişi Servis Amir Yardımcısı"); if (c.takim) P.push(c.takim + " Kişi Takım Amiri"); if (c.eb) P.push(c.eb + " kişi Ekip Başı");
+    return "**" + (P.length ? P.join(", ") + ", " : "") + c.p + " kişi ise Servis Personeli olarak toplam " + L.length + " kişi görevlendirilmiştir.**";
+  }
+  function kurulus(k) { if (D().sablon === "zon2027") return kurulusZ(k);
     const L = (D().servis[k] || {}).kisi || [], b = L.filter(x => basMi(x.gorev)).length, y = L.filter(x => /yrd|yard/i.test(x.gorev || "")).length, p = L.length - b - y;
     return (b ? b + " kişi Ekip Başı, " : "") + (y ? y + " kişi Ekip Başı Yardımcısı, " : "") + p + " kişi ise Servis Personeli olarak toplam " + L.length + " kişi görevlendirilmiştir.";
   }
   function deger(t) {
     const d = D(), K = d.kurum, a = t.split(":");
+    if (a[0] === "k" && ZK[a[1]] !== undefined && !(K[a[1]] || "").trim()) return ZK[a[1]] ? K[ZK[a[1]]] || "[[……]]" : "[[……]]";
     if (a[0] === "k") { if (a[1] === "ilceBuyuk") return TU(K.ilce); if (a[1] === "okulBuyuk") return TU(K.okul); if (a[1] === "ilBuyuk") return TU(K.il);
       if (a[1] === "mudurAd") return K.mudurAd || mudur().ad || "[[……]]"; if (a[1] === "tarih") return d.tarih || "[[…/…/20…]]"; if (a[1] === "mudurEv" || a[1] === "mudurCep") return K[a[1]] || "[[……]]"; return K[a[1]] || ""; }
     if (a[0] === "say") {
       if (a[1] === "grup") return String(((d.servis[a[2]] || {}).kisi || []).length);
       const sy = d.sayilar, sn = k => parseInt(sy[k], 10) || 0;
+      if (a[1] === "toplam") { const t = ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci", "ogrenci"].reduce((x, k) => x + sn(k), 0); return t ? String(t) : "[[……]]"; }
       if (a[1] === "personel") { const t = sy.erkek || sy.kadin ? sn("erkek") + sn("kadin") : ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci"].reduce((x, k) => x + sn(k), 0); return t ? String(t) : "[[……]]"; }
       return sy[a[1]] != null && sy[a[1]] !== "" ? String(sy[a[1]]) : "[[……]]";
     }
@@ -123,6 +134,9 @@
     if (a[0] === "p") { const p = d.protokol[+a[1]] || {}; return p[a[2]] || ""; }
     if (a[0] === "yer" || a[0] === "saklama") return (d.servis[a[1]] || {})[a[0]] || "";
     if (a[0] === "kurulus") return kurulus(a[1]);
+    if (a[0] === "yil") { const y = parseInt(d.donem, 10) || new Date().getFullYear(); return String(y + (+a[1] || 0)); }
+    if (a[0] === "uye") return String(((d.servis[a[1]] || {}).kisi || []).length || "[[……]]");
+    if (a[0] === "ekip") return String(ekipSay(a[1]));
     if (a[0] === "sayfasayisi") return String(d.sayfalar.length);
     if (a[0] === "donem") return d.donem || "";
     return null;
@@ -130,9 +144,75 @@
   const satirIci = s => E(s.replace(/\{\{([^}]+)\}\}/g, (m, t) => { const v = deger(t); return v == null ? m : v; })).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[\[(.+?)\]\]/g, (m, x) => EKRAN ? '<mark class="svdog" title="Doğrulanması/doldurulması gereken bilgi">' + x + "</mark>" : x);
   const imzaKutu = (ad, unvan, ek, dis) => '<div class="svi"><div class="sva">' + (dis ? E(ad) : adH(ad)) + '</div><div>' + E(unvan) + "</div>" + (ek ? "<div>" + E(ek) + "</div>" : "") + "</div>";
   function mudur() { const d = D(); const k = d.komisyon.find(x => /başkan/i.test(x.gorev)) || d.komisyon[0]; if (k) return k; const K = d.kurum || {}; if (K.mudurAd) return { ad: K.mudurAd, unvan: "Okul Müdürü" }; const o = d.onay.find(x => /okul müdürü/i.test(x.unvan || "") && x.ad) || d.onay[0] || {}; return { ad: o.ad || "", unvan: o.unvan || "Okul Müdürü" }; }
+  function telBul(x) { if (x.tel) return x.tel; const r = SU.pers && SU.pers.get(AN(x.ad)); return (r && r.p && r.p.tel) || ""; }
+  /* EK-8: yangın söndürme malzemeleri — tüp, dolap ve merdiven sayıları Planlar bölümündeki işaretlerden */
+  const EK8 = [["YANGIN SÖNDÜRME CİHAZLARI ( Kuru Kimyevi Toz 6 kg.’lık)", "ext"], ["YANGIN SÖNDÜRME CİHAZLARI ( CO2 ( 5kg.’ lık) )"], ["YANGIN SÖNDÜRME CİHAZLARI ( Köpük ( 6 kg’lık) )"], ["YANGIN SÖNDÜRME CİHAZLARI ( Halo Karbon yangın tüpü )"], ["YANGIN SÖNDÜRME CİHAZLARI (Arabalı 50 kg KKT Toz)"], ["Hortumlu Sulu Yangın Dolabı", "hose"], ["Yangın Merdiveni", "ladder"], ["Yangın Alarm Butonu"], ["Yangın Alarm Zili"], ["Duman Algılama Sensörü"], ["Gaz Algılama Sensörü"], ["Afet ve Acil Durum Ekipman (Ekip Teçhizat ) Dolabı"], ["Otomatik Yağmurlama(Su Sisi) Tesisatı"], ["Havagazı Anahtarı (Havagazı Varsa)"], ["Davlumbaz otomatik söndürme sistemi"]];
+  function isaretler() { try { return (window.parent.__planIsaretler && window.parent.__planIsaretler()) || []; } catch (e) { return []; } }
+  function ek8Oto(tur) {
+    const L = isaretler().filter(x => x.kind === tur); if (!L.length) return null; const B = binaListe(), M = new Map();
+    L.forEach(x => { const b = B.find(y => y.k === x.b) || { ad: x.b, floors: [] }, f = (b.floors.find(y => y[0] === x.f) || [x.f, x.f])[1]; const k = b.ad + "|" + f; M.set(k, (M.get(k) || 0) + 1); });
+    const yer = []; let son = ""; [...M].forEach(([k, n]) => { const [b, f] = k.split("|"); yer.push((b !== son ? b + " " : "") + f.toLocaleLowerCase("tr-TR") + " (" + n + ")"); son = b; });
+    return { mevcut: L.length, yer: yer.join(", ") };
+  }
+  function ek8Satirlar() { const d = D(), V = d.ek8 || {}; return EK8.map((r, i) => { const v = V[i] || {}, o = r[1] ? ek8Oto(r[1]) : null, mev = (v.mevcut || "").trim() || (o ? String(o.mevcut) : ""), kad = (v.kadro || "").trim() || mev, yer = (v.yer || "").trim() || (o ? o.yer : "");
+    const ih = (+kad && +mev >= 0 && !isNaN(+mev)) ? Math.max(0, +kad - +mev) : ""; return { ad: r[0], kadro: kad, mevcut: mev, ihtiyac: ih === "" ? "-" : ih ? String(ih) : "-", yer, oto: !!o, var: !!(mev || kad) }; }); }
+  function ek8Tablo() { const L = ek8Satirlar().filter(x => x.var); if (!L.length) return '<p class="bos">[Planlar bölümünde yangın tüpü/dolabı işaretlenmemiş; Kurum ve plan bilgileri → EK-8 bölümünden girin.]</p>';
+    return tablo(L.map(x => [E(x.ad), '<div style="text-align:center">' + E(x.kadro) + "</div>", '<div style="text-align:center">' + E(x.mevcut) + "</div>", '<div style="text-align:center">' + E(x.ihtiyac) + "</div>", E(x.yer) || (EKRAN ? '<mark class="svdog">yeri yazılmamış</mark>' : "")]), ["CİNSİ", "KADRO", "MEVCUT", "İHTİYAÇ", "BULUNDUĞU YERLER"]); }
+  /* Yangın iç düzenlemesi EK-1: MEB yangın iç düzenleme talimatı afişi (yatay) */
+  function yanginAfis() {
+    const d = D(), K = d.kurum, m = mudur(), G = (k, sv) => { const a = ((S.gorev && S.gorev[k] && S.gorev[k].kisi) || []).filter(x => x.ad); return a.length ? a : ((d.servis[sv || k] || {}).kisi || []); };
+    const lst = (k, n) => { const L = G(k); let h = ""; for (let i = 0; i < Math.max(n, L.length); i++) h += "<div>" + (i + 1) + "- " + (L[i] ? E(L[i].ad) : "") + "</div>"; return h; };
+    const ks = ((d.servis.katsorumlu || {}).kisi || []), bs = ks[0] || {}, by = ks[1] || {}, amir = ((d.servis.amir || {}).kisi || [])[0] || {};
+    const r = "color:#C00000;font-weight:bold", bl = "color:#1F3F99;font-weight:bold";
+    const sol = '<div style="' + r + ';text-decoration:underline">BİR YANGIN HALİNDE</div><div style="font-size:6.1pt;line-height:1.25">1-TELAŞLANMAYINIZ VE YAPACAĞINIZI ÖNCEDEN BİLİNİZ<br>2-BULUNDUĞUNUZ YERDE YANGIN İHBAR DÜĞMESİ VAR İSE BASINIZ SİGORTALARI KAPATINIZ<br>3-YANGINI ÇEVRENİZDEKİLERE, ÇEVRE KAT VE BİNALARA DUYURUNUZ<br>4-İTFAİYE TEŞKİLATINA HABER VERMEK İÇİN (110) NUMARAYA TELEFON EDİNİZ<br>5-' + E(TU(K.okul)) + " YANGINI HABER VERMEK İÇİN " + E(K.tel || "……") + ' NUMARAYI ARAYINIZ<br>6-YANGIN YERİNİN ADRESİNİ EN KISA VE DOĞRU BİLDİRİNİZ<br>7-MÜMKÜN İSE YANGININ CİNSİNİ BİLDİRİNİZ (BİNA, AKARYAKIT, LPG, MOTORLU ARAÇ GİBİ)<br>8-İTFAİYE GELİNCEYE KADAR YANGININ BÜYÜMEMESİ İÇİN YANGIN SÖNDÜRME CİHAZLARI İLE MÜDAHALE EDİNİZ.<br>9-YANGININ YAYILMAMASI İÇİN KAPI VE PENCERELERİ KAPATINIZ<br>10-YANGIN ANINDA KENDİNİZİ VE BAŞKALARINI TEHLİKEYE ATMAYINIZ, PANİK YAPMAYINIZ<br>11-GÖREVLİLERDEN BAŞKASININ YANGIN SAHASINA GİRMESİNE ENGEL OLUNUZ<br>12-TAHLİYE ESNASINDA ÖNCELİK SIRASINI BİLİNİZ, ASANSÖRÜ ASLA KULLANMAYINIZ, KORİDOR VE MERDİVENLERİN SAĞ TARAFINI KULLANINIZ</div>' +
+      '<div style="font-size:5.7pt;margin-top:4px;text-align:justify"><b>Bu bölüm binaların yangından korunması hakkında yönetmelik gereğince Millî Eğitim Bakanlığı Yangın Önleme ve Söndürme Yönergesi doğrultusunda hazırlanmıştır.<br><span style="color:#C00000">Amaç:</span> Bina veya kat içerisinde çıkabilecek başlangıç yangınlarının söndürülmesini, itfaiye gelene kadar büyümeden kontrol altında tutulmasını, yayılmasını önlemek can ve mal kaybının azaltılması acil tedbirlerin uygulanmasıdır.<br>Bakanlığımızda çalışan tüm personel ve ziyaretçiler yangına sebebiyet vermemek için tedbirli olmaya ve bildirimde belirtilen hususlara aynen uymaya mecburdur. Yangına karşı bina içinde korunma tedbirlerin aldırılmasından, yangın malzemelerinin korunmasından ve hazır tutulmasından, ekiplerin oluşturulmasından ve yangın esnasında sevk ve idare edilmesinden bu bina veya kattan ' + E(m.ad || "……………") + " sorumludur.</b></div>" +
+      '<div style="' + r + ';text-align:center;margin-top:5px">ACİL DURUM EKİPLERİ</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:5.9pt"><div><b style="' + r + '">1-İTFAİYE(SÖNDÜRME) EKİBİ</b><br><b>Binada çıkacak yangına derhal müdahale ederek söndürmek ve büyümesini önlemek</b>' + lst("sondurme", 6) + '</div><div><b style="' + r + '">2-KURTARMA EKİBİ</b><br><b>Yangın vukuunda can ve mal kurtarma işlemi yürütür</b>' + lst("kurtarma", 6) + '</div><div><b style="' + r + '">3-EMNİYET VE KILAVUZ EKİBİ</b><br><b>Kurtarılan eşyaları korumak, yangından sonra meydana gelen panik ve kargaşaları önlemek</b>' + lst("koruma", 5) + '</div><div><b style="' + r + '">4-İLKYARDIM EKİBİ</b><br><b>Yangın dolayısı ile yaralanan ve hastalananlara acil ilkyardım yapmak ile yükümlüdür</b>' + lst("ilkyardim", 5) + "</div></div>";
+    const sag = '<div style="' + r + ';text-align:center">YANGIN ANINDA<br>HABER VERİLECEK MAKAMLAR</div><table class="kv" style="font-size:6.2pt"><tr><td>ŞEHİR İTFAİYESİ</td><td>: 110</td></tr><tr><td>KURUM AMİRİ</td><td>: ' + E(m.ad || "") + " " + E(K.mudurCep || K.tel || "") + "</td></tr><tr><td>KORUMA AMİRİ</td><td>: " + E(amir.ad || "") + " " + E(amir.tel || "") + "</td></tr><tr><td>EMNİYET MÜDÜRLÜĞÜ</td><td>: " + E(K.emniyetTel || "") + '</td></tr></table><div style="' + r + ';text-align:center;margin-top:3px">ACİL DURUMLARDA<br>HABER VERİLECEK DİĞER YETKİLİLER</div><table class="kv" style="font-size:6.2pt"><tr><td>1-HIZIR SERVİS</td><td>:112</td></tr><tr><td>2-SU ARIZA</td><td>:185</td></tr><tr><td>3-ELEKTRİK ARIZA</td><td>:186</td></tr></table>' +
+      '<div style="' + r + ';text-align:center;margin-top:3px">KULLANMAYA HAZIR OLARAK BULUNDURULAN<br>YANGIN MALZEMELERİ</div><div style="font-size:5.7pt">* KURU TOZLU SÖNDÜRME CİHAZI (HER TÜRLÜ YANGIN)<br>* CO2 Lİ SÖNDÜRME CİHAZI (ELEKTRİK KONTAĞI)<br>* KÖPÜKLÜ SÖNDÜRME CİHAZI (AKARYAKIT TÜRÜ)<br>* TESİSATA HORTUM VE DOLABI<br>* YETERİ KADAR KUM VE SU KOVASI<br>* MERDİVEN, BALTA, KAZMA, KÜREK, BALYOZ VE DİĞER SÖNDÜRME YÖNERGESİNE UYGUN OLARAK KULLANINIZ</div>' +
+      '<div style="' + r + ';text-align:center;margin-top:3px">YANGIN SINIFLARINA GÖRE<br>KULLANMA SÖNDÜRME ÇEŞİTLERİ</div><table class="ct" style="font-size:5.4pt"><tr><th>YANGIN SINIFI</th><th>SU VE SULU ÇÖZELTİ</th><th>ABC KURU KİMYEVİ TOZU</th><th>KARBONDİOKSİT (CO2)</th><th>KÖPÜK</th></tr><tr><td>A-KATI YANICILAR</td><td>+ +</td><td>+ +</td><td>-</td><td>+ +</td></tr><tr><td>B-SIVI YANICILAR</td><td>-</td><td>+ +</td><td>+ +</td><td>+ +</td></tr><tr><td>C-GAZ YANICILAR</td><td>-</td><td>+ +</td><td>+ +</td><td>+ +</td></tr><tr><td>D-METAL YANICILAR</td><td>- -</td><td>+ -</td><td>- -</td><td>- -</td></tr><tr><td>E-ELEKTRİK YANGINLARI</td><td>-</td><td>+ -</td><td>+ +</td><td>-</td></tr></table><div style="font-size:5.4pt">+ + Çok İyi &nbsp; - İyi Değil &nbsp; + - Ancak İyi &nbsp; + İyi &nbsp; - - Tehlikeli</div>' +
+      '<div style="' + bl + ';text-align:center;margin-top:3px">BİNA SORUMLUSU</div><div style="font-size:5.9pt">ADI SOYADI: ' + E(bs.ad || "") + "<br>ADRESİ : " + E(bs.adres || "") + "<br>TEL : " + E(bs.tel || "") + '</div><div style="' + bl + ';text-align:center;margin-top:2px">BİNA SORUMLU YARDIMCISI</div><div style="font-size:5.9pt">ADI SOYADI: ' + E(by.ad || "") + "<br>ADRESİ : " + E(by.adres || "") + "<br>TEL : " + E(by.tel || "") + "</div>";
+    const kroki = '<div style="font-weight:bold;color:#7030A0;font-size:7.4pt">' + E(TU(K.okul)) + ' YANGIN KROKİSİ</div><div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden">' + (katBlok("okul", "zemin") || "").replace("class=\"rs svkat\"", "class=\"rs\" style=\"max-height:40mm;max-width:100%\"") + "</div>";
+    const ic = '<div style="display:grid;grid-template-columns:1fr 1fr;height:100%;border:1.5px solid #C00000"><div style="border-right:1.5px solid #C00000;display:grid;grid-template-rows:108mm 1fr;overflow:hidden"><div style="padding:3px 5px;border-bottom:1.5px solid #C00000;overflow:hidden">' + sol + '</div><div style="padding:3px 5px;display:flex;flex-direction:column;overflow:hidden;height:100%">' + kroki + '</div></div><div style="display:grid;grid-template-rows:108mm 1fr;overflow:hidden"><div style="padding:3px 5px;border-bottom:1.5px solid #C00000;overflow:hidden">' + sag + '</div><div style="padding:4px;display:flex;align-items:center;justify-content:center"><img class="rs" src="' + E(resimUrl("yangin-tup.jpg")) + '" style="max-width:100%;max-height:48mm" alt="Yangın söndürme tüpü nasıl kullanılır"></div></div></div>';
+    return '<div style="position:relative;width:100%;height:244mm"><div style="position:absolute;left:50%;top:50%;width:244mm;height:178mm;transform:translate(-50%,-50%) rotate(90deg);font-family:Arial,sans-serif;font-size:6.6pt;line-height:1.2"><div style="text-align:center;font-weight:bold;color:#C00000;font-size:7.4pt;position:relative">T.C.<br>MİLLİ EĞİTİM BAKANLIĞI<br>İL MİLLİ EĞİTİM MÜDÜRLÜĞÜ<br>YANGIN İÇ DÜZENLEME TALİMATI<span style="position:absolute;right:0;top:0;color:#000">EK-1</span></div><div style="height:162mm;margin-top:2px">' + ic + "</div></div></div>";
+  }
+  /* İl MEM 2027 şablonuna geçiş: veriler korunur, sayfalar yeni şablondan gelir, eski sayfalar yedeklenir */
+  async function sablonVerisi() { const pt = PT(); if (GOM && GOM[pt.gom]) { const v = GOM[pt.gom].veri || GOM[pt.gom]; return v && v.sablon === pt.sablon ? v : null; }
+    try { const r = await fetch(pt.dosya, { cache: "no-store" }); if (!r.ok) return null; const j = await r.json(), v = j && (j.veri || j); return v && v.sablon === pt.sablon ? v : null; } catch (e) { return null; } }
+  async function sablonGecis() {
+    const pt = PT(), d = D(); if (!pt.sablon || !d || d.sablon === pt.sablon) return false;
+    const v = await sablonVerisi(); if (!v) return false;
+    d.eskiSayfalar = d.sayfalar; d.eskiDonem = d.donem; d.sayfalar = JSON.parse(JSON.stringify(v.sayfalar)); d.sablon = v.sablon; d.donem = v.donem; d.basim = {};
+    d.kurum = Object.assign({}, v.kurum || {}, d.kurum || {}); Object.keys(v.kurum || {}).forEach(k => { if (!(d.kurum[k] || "").trim() && v.kurum[k]) d.kurum[k] = v.kurum[k]; });
+    (v.onay || []).forEach(o => { if (/İL MİLLİ/i.test(o.makam)) { const i = d.onay.findIndex(x => AN(x.unvan) === AN(o.unvan) || (/İL MİLLİ/i.test(x.makam) && AN(x.unvan).slice(0, 8) === AN(o.unvan).slice(0, 8))); if (i >= 0) d.onay[i] = Object.assign({}, d.onay[i], { ad: o.ad, unvan: o.unvan, makam: o.makam }); else d.onay.push(Object.assign({}, o)); } });
+    if (v.onay) { const sira = o => /OKUL/i.test(o.makam) ? 0 : /İLÇE/i.test(o.makam) ? 1 : /amiri/i.test(o.unvan) ? 2 : 3; d.onay.sort((a, b) => sira(a) - sira(b)); d.onay = d.onay.filter(o => !(/İL MİLLİ/i.test(o.makam) && !(v.onay.some(x => AN(x.ad) === AN(o.ad))))); }
+    kaydet(); return true;
+  }
+  function katlarAc() { const d = D(); if (!d || !SU.kat || !Object.keys(SU.kat).length) return false; const i = d.sayfalar.findIndex(p => /^\{\{katlar\}\}$/m.test(p.metin)); if (i < 0) return false;
+    const p = d.sayfalar[i], ust = p.metin.split("\n").filter(l => !/\{\{katlar\}\}/.test(l)), R = katSayfalari(p.ek, ""); if (!R.length) return false;
+    R.forEach((r, j) => { r.metin = ust.join("\n") + "\n" + r.metin; r.baslik = (p.ek ? p.ek + " " : "") + r.baslik.replace(/^EK-\d+\s*/, ""); });
+    d.sayfalar.splice(i, 1, ...R); SU.sid = ""; kaydet(); return true; }
   function tablo(rows, bas, cls) { return '<table class="' + (cls || "ct") + '">' + (bas ? "<thead><tr>" + bas.map(h => "<th>" + h + "</th>").join("") + "</tr></thead>" : "") + "<tbody>" + rows.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</tbody></table>"; }
   function blok(t) {
     const d = D(), a = t.split(":");
+    if (t === "kapak" && d.sablon === "zon2027") {
+      const K = d.kurum, yg = PK() === "yangin";
+      return '<div class="kapak zk"><div class="kb1">T.C.<br>' + E(TU(K.il)) + " VALİLİĞİ" + (yg ? "" : "<br>" + E(TU(K.ilce)) + " KAYMAKAMLIĞI") + "<br>" + E(TU(K.okul)) + ' MÜDÜRLÜĞÜ</div><div class="kb2">' + (yg ? "YANGIN ÖNLEME VE SÖNDÜRME<br>İÇ DÜZENLEMESİ" : E(PT().kapak)) + '</div><div class="kb3">' + E(yg ? String(parseInt(d.donem, 10) || "") : d.donem) + "</div>" + (yg ? "" : '<div class="kb4">' + E(TU(K.il)) + "</div>") + "</div>";
+    }
+    if (t === "imza:tarihli") { const m = mudur(); return '<div class="svz sag"><div class="svdt">' + E(d.tarih || "…./…/20…") + "</div>" + imzaKutu(m.ad, "Okul/Kurum Müdürü") + "</div>"; }
+    if (t === "katlar") { if (!SU.kat) katYukle(); return '<p class="bos">[Kat tahliye planları Planlar bölümünden yükleniyor; yüklenince her kat ayrı sayfa olur.]</p>'; }
+    if (t === "bina:liste") { const L = binaListe(), kat = b => b.floors.map(x => x[1].toLocaleLowerCase("tr-TR").replace(/\s*\((.+)\)/, "")), birles = a => a.length > 1 ? a.slice(0, -1).join(", ") + " ve " + a[a.length - 1] : a.join("");
+      return "<p>c) Bina, " + L.map(b => E(b.ad)).join(", ").replace(/, ([^,]+)$/, " ve $1") + "ndan oluşmaktadır:</p>" + L.map(b => "<p>" + E(b.ad) + ", " + E(birles(kat(b))) + "tan ibarettir.</p>").join(""); }
+    if (t === "liste:kontrol" && d.sablon === "zon2027") { const L = d.servis.kontrol.kisi, et = x => { const r = rolu(x.gorev); return r === "amir" ? "Kontrol Merkezi Amiri" : r === "amiry" || /yrd/i.test(x.gorev || "") ? "Kontrol Mrk. Amir Yrd." : "Personel"; };
+      return '<table class="kv">' + L.map(x => "<tr><td><b>" + et(x) + "</b></td><td><b>: " + adH(x.ad, x.gorev) + "</b></td></tr>").join("") + "</table>"; }
+    if (t === "tablo:yangin9") {
+      const G = S.gorev || {}, al = (isg, sv) => { const a = ((G[isg] && G[isg].kisi) || []).filter(x => x.ad); return a.length ? a : (d.servis[sv] || {}).kisi || []; };
+      const K = [al("sondurme", "itfaiye"), al("kurtarma", "kurtarma"), al("ilkyardim", "ilkyardim"), (d.servis.kontrol || {}).kisi || []], n = Math.max(...K.map(x => x.length));
+      const hc = x => x ? adH(x.ad, x.gorev) + "<br>(" + (rolu(x.gorev) === "eb" || rolu(x.gorev) === "amir" ? "Ekip Başı" : "Ekip Personeli") + ")" : "";
+      const R = []; for (let i = 0; i < n; i++) R.push(["<b>" + (i + 1) + "</b>"].concat(K.map(L => hc(L[i]))));
+      return tablo(R, ["S.<br>No", "İtfaiye(Söndürme) Servisi Ekibi<br>Personeli Adı -Soyadı", "Kurtarma Ekibi<br>Personeli Adı -Soyadı", "İlk Yardım Ekibi<br>Personeli Adı -Soyadı", "Kontrol Merkezi ve Karargah Servisi<br>Personeli Adı -Soyadı"], "ct per");
+    }
+    if (t === "tablo:ek8") return ek8Tablo();
+    if (t === "yangin:ek1") return yanginAfis();
     if (t === "kapak") {
       const K = d.kurum;
       return '<div class="kapak"><div class="kb1">T.C.<br>' + E(TU(K.il)) + " VALİLİĞİ<br>" + E(TU(K.ilce)) + " KAYMAKAMLIĞI<br>" + E(K.okul) + " Müdürlüğü</div><div class=\"kb2\">" + E(PT().kapak) + "</div><div class=\"kb3\">" + E(d.donem) + '</div><div class="kb4">' + E(TU(K.il)) + "</div></div>";
@@ -143,6 +223,8 @@
       const p = d.protokol[+a[2] || 0] || {}, m = mudur();
       return '<div class="svz iki">' + imzaKutu(m.ad, d.kurum.okul + " Müdürü", "İmza – Mühür") + imzaKutu(p.mudur || "……………………", (p.kurum || "") + " Müdürü", "İmza – Mühür", true) + "</div>";
     }
+    if (t === "tablo:onay" && d.sablon === "zon2027") { const y = parseInt(d.donem, 10) || ""; return tablo(d.onay.map(o => ["<b>" + E(TU(o.makam)) + "</b>", "<b>" + E(TU(o.ad || "……………………")) + "<br>" + E(TU(o.unvan || "")) + "</b>", '<div style="height:20mm"></div>', "<b>" + E(o.tarih || "../.../" + y) + "</b>"]), ["ONAY MAKAMI", "ADI SOYADI", "İMZA MÜHÜR", "TARİH"], "ct onay"); }
+    if (t === "tablo:komisyon" && d.sablon === "zon2027") return tablo(d.komisyon.map(k => [/başkan/i.test(k.gorev) ? "Başkan" : "Üye", "<b>" + adH(k.ad) + "</b>", E(k.unvan || "") + (/başkan/i.test(k.gorev) && !/sivil savunma/i.test(k.unvan || "") ? " (Sivil Savunma Amiri)" : ""), '<div style="height:9mm"></div>']), ["KOMİSYONDAKİ GÖREVİ", "ADI VE SOYADI", "ÜNVANI", "İMZA"]);
     if (t === "tablo:onay") return tablo(d.onay.map(o => ["<b>" + E(o.makam) + "</b>", E(o.ad) + "<br>" + E(o.unvan), '<div style="height:24mm"></div>', E(o.tarih || "")]), ["MAKAM", "ADI SOYADI / UNVANI", "İMZA", "TARİH"], "ct onay");
     if (t === "tablo:komisyon") return tablo(d.komisyon.map(k => [E(k.gorev), adH(k.ad), E(k.unvan), E(k.dyy)]), ["GÖREVİ", "ADI SOYADI", "UNVANI", "DOĞUM YERİ VE TARİHİ"]);
     if (t === "tablo:sayilar") {
@@ -164,7 +246,7 @@
       while (R.length < 5) R.push(["……/……/………", "……………………………", "Okul Müdürü", ""]);
       return tablo(R, ["GÜNCELLEME TARİHİ", "ADI SOYADI", "GÖREVİ", "İMZA"], "ct gnc");
     }
-    if (a[0] === "tablo" && a[1] === "ekip") {
+    if (a[0] === "tablo" && a[1] === "ekip" && d.sablon !== "zon2027") {
       const L = (d.servis[a[2]] || {}).kisi || [];
       return tablo(L.map((x, i) => [String(i + 1), adH(x.ad), E(x.gorev || ""), E(x.adres || ""), E(x.isTel || ""), E(x.tel || ""), ""]), ["SIRA NO", "ADI VE SOYADI", "EKİPTEKİ GÖREVİ", "İKAMETGÂH ADRESİ", "İŞ TEL", "CEP TEL", "İMZA"], "ct per");
     }
@@ -177,10 +259,19 @@
       return L.length ? tablo(L.map((x, i) => [String(i + 1), adH(x.ad), E(x.unvan || ""), E(x.gorev || ""), E(x.tel || "")]), ["S.No", "ADI VE SOYADI", "UNVANI", a[2] === "katsorumlu" ? "SORUMLU OLDUĞU KAT / BİNA" : "GRUPTAKİ GÖREVİ", "İŞ VE EV TELEFONU"]) : '<p class="bos">[Bu gruba henüz kimse yazılmadı]</p>';
     }
     if (t === "liste:kontrol") return d.servis.kontrol.kisi.map((x, i) => "<p>" + "abcdefghijklmnoprstuvyz"[i] + ") <b>" + E(x.gorev) + ":</b> " + adH(x.ad, x.gorev) + "</p>").join("");
+    if (a[0] === "tablo" && a[1] === "personel" && d.sablon === "zon2027") {
+      const L = (d.servis[a[2]] || {}).kisi || [], bos = v => v ? E(v) : (EKRAN ? '<mark class="svdog">……</mark>' : "");
+      return tablo(L.map((x, i) => [String(i + 1).padStart(2, "0"), adH(x.ad, x.gorev), E(ogrMu(x.gorev) ? "Öğrenci" : x.gorev), bos(x.adres), bos(telBul(x)), "", ""]), ["S.<br>NO", "ADI VE SOYADI", "SERVİSTEKİ GÖREVİ", "EV ADRESİ", "CEP TEL", "İMZA", "TARİH"], "ct per");
+    }
+    if (a[0] === "tablo" && a[1] === "ekip" && d.sablon === "zon2027") {
+      const L = (d.servis[a[2]] || {}).kisi || [], bos = v => v ? E(v) : (EKRAN ? '<mark class="svdog">……</mark>' : "");
+      return tablo(L.map((x, i) => ["<b>" + (i + 1) + "</b>", adH(x.ad), E(/yrd/i.test(x.gorev || "") ? "Ekip Personeli" : /başı/i.test(x.gorev || "") ? "Ekip Başı" : "Ekip Personeli"), bos(x.adres), bos(telBul(x)), "", ""]), ["SIRA NO", "ADI VE SOYADI", "EKİPTEKİ GÖREVİ", "İKAMETGÂH ADRESİ", "CEP TEL", "İMZA", "TARİH"], "ct per");
+    }
     if (a[0] === "tablo" && a[1] === "personel") {
       const L = (d.servis[a[2]] || {}).kisi || [];
       return tablo(L.map((x, i) => [String(i + 1), adH(x.ad, x.gorev), E(x.gorev), E(x.dogum), E(x.adres), "", ""]), ["S.No", "ADI VE SOYADI", "SERVİSTEKİ GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ", "İMZA", "TARİH"], "ct per");
     }
+    if (t === "tablo:siginak" && d.sablon === "zon2027") return tablo(d.siginak.map(x => ["<b>" + adH(x.ad) + "</b>", "<b>" + E(x.gorev) + "</b>", E(x.adres || ""), "", ""]), ["ADI VE SOYADI", "GÖREVİ", "EV ADRESİ", "İMZA", "TARİH"], "ct per");
     if (t === "tablo:siginak") return tablo(d.siginak.map((x, i) => [String(i + 1), adH(x.ad), E(x.gorev), E(x.dogum), E(x.adres)]), ["S.No", "ADI SOYADI", "GÖREVİ", "DOĞUM TARİHİ", "EV ADRESİ"], "ct per");
     if (t === "tablo:yangin") {
       const R = [];
@@ -189,7 +280,7 @@
     }
     if (t === "envanter:yangin") return "";
     if (a[0] === "kat") return katBlok(a[1], a[2]);
-    if (a[0] === "resim") return a.slice(1).join(":").split("|").map(f => '<img class="rs" src="' + E(resimUrl(f)) + '" alt="' + E(f) + '" onerror="this.outerHTML=\'<p class=bos>Çizim dosyası yok: ' + E(f) + '</p>\'">').join("");
+    if (a[0] === "resim") return a.slice(1).join(":").split("|").map(f => '<img class="rs" src="' + E(resimUrl(f)) + '" alt="' + E(f) + '" onerror="this.outerHTML=\'' + (EKRAN ? '<p class=bos>Çizim dosyası yok: ' + E(f) + '</p>' : '<div style=height:150mm></div>') + '\'">').join("");
     return null;
   }
   function govdeHtml(m) {
@@ -198,7 +289,10 @@
       if (!tb) return;
       const kv = tb.every(r => r.length === 2 && /^\s*:/.test(r[1]));
       if (kv) h += '<table class="kv">' + tb.map(r => "<tr><td>" + satirIci(r[0]) + "</td><td>" + satirIci(r[1]) + "</td></tr>").join("") + "</table>";
-      else h += '<table class="ct"><thead><tr>' + tb[0].map(c => "<th>" + satirIci(c) + "</th>").join("") + "</tr></thead><tbody>" + tb.slice(1).map(r => "<tr>" + r.map(c => "<td>" + satirIci(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
+      else { const mx = Math.max(...tb.map(r => r.length)), hz = c => { const m = /^([\^>])/.exec(c); return (m ? ' style="text-align:' + (m[1] === "^" ? "center" : "right") + '"' : "") ; }, ic = c => satirIci(c.replace(/^[\^>]/, "")).replace(/¦[\^>]?/g, "<br>"),
+        hd = r => r.filter(c => c.trim()).every(c => /^\s*[\^>]?\s*\*\*/.test(c)), sat = (r, tag) => "<tr>" + r.map((c, j) => "<" + tag + hz(c) + (r.length === 1 && mx > 1 ? ' colspan="' + mx + '"' : j === r.length - 1 && r.length < mx ? ' colspan="' + (mx - r.length + 1) + '"' : "") + ">" + ic(c) + "</" + tag + ">").join("") + "</tr>";
+        let i0 = 0; while (i0 < tb.length - 1 && tb[i0].length === 1) i0++; const bas = hd(tb[i0]) && tb.length > 1;
+        h += '<table class="ct">' + (bas ? "<thead>" + tb.slice(0, i0 + 1).map(r => sat(r, "th")).join("") + "</thead>" : "") + "<tbody>" + tb.slice(bas ? i0 + 1 : 0).map(r => sat(r, "td")).join("") + "</tbody></table>"; }
       tb = null;
     };
     L.forEach(s => {
@@ -210,11 +304,13 @@
       else if (/^## /.test(s)) h += '<p class="h2">' + satirIci(s.slice(3)) + "</p>";
       else if (/^>> /.test(s)) h += '<p class="sg">' + satirIci(s.slice(3)) + "</p>";
       else if (/^\* /.test(s)) h += '<p class="li">• ' + satirIci(s.slice(2)) + "</p>";
+      else if (/^\^ /.test(s)) h += '<p style="text-align:center">' + satirIci(s.slice(2)) + "</p>";
+      else if (/^> /.test(s)) h += '<p style="text-align:right">' + satirIci(s.slice(2)) + "</p>";
       else h += "<p>" + satirIci(s) + "</p>";
     });
     tbBit(); return h;
   }
-  const sayfaIc = (p, i) => '<div class="gz">GİZLİ</div><div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span>GİZLİ</span><b>' + (i + 1) + "</b></div>";
+  const sayfaIc = (p, i) => PT().gizli === false ? '<div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span></span><b>' + (i + 1) + "</b></div>" : '<div class="gz">GİZLİ</div><div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span>GİZLİ</span><b>' + (i + 1) + "</b></div>";
   function ozet(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); }
   let OZM = false;
   const sayfaOzet = (p, i) => { OZM = true; try { return ozet(sayfaIc(p, i).replace(/ onerror="[^"]*"/g, "")); } finally { OZM = false; } };
@@ -248,13 +344,13 @@
   function hepsiBasildi(ids) { const d = D(), t = new Date().toISOString().slice(0, 10); d.sayfalar.forEach((p, i) => { if (!ids || ids.includes(p.id)) d.basim[p.id] = { h: sayfaOzet(p, i), t }; }); }
 
   const SCSS = ".sy.ss{font-family:'Times New Roman',Times,serif;color:#000;box-sizing:border-box;width:182mm;height:268mm;position:relative;overflow:hidden;padding:9mm 0 11mm;font-size:var(--fs,11pt);line-height:1.28}" +
-    ".ss .gz{position:absolute;top:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#C00000}" +
-    ".ss .ga{position:absolute;bottom:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#C00000}.ss .ga b{position:absolute;right:0;letter-spacing:0;font-size:11pt;color:#000;bottom:2px}" +
+    ".ss .gz{position:absolute;top:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#000}" +
+    ".ss .ga{position:absolute;bottom:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#000}.ss .ga b{position:absolute;right:0;letter-spacing:0;font-size:11pt;color:#000;bottom:2px}" +
     ".ss .ic p{margin:0 0 .28em;text-align:justify}.ss .h1{text-align:center!important;font-weight:bold;margin:.3em 0 .45em!important}.ss .h2{font-weight:bold;margin:.45em 0 .25em!important}.ss .sg{text-align:right!important}.ss .li{padding-left:1.2em;text-indent:-.8em}" +
     ".ss table{width:100%;border-collapse:collapse;margin:.3em 0 .6em;font-size:.93em}.ss table.ct th,.ss table.ct td{border:1px solid #000;padding:2px 4px;vertical-align:middle}.ss table.ct th{font-weight:bold;text-align:center;background:#f2f2f2;font-size:1em}" +
     ".ss table.per td{height:9mm}.ss table.onay td{text-align:center;height:30mm}.ss table.kv{width:auto}.ss table.kv td{border:0;padding:1px 6px 1px 0;font-weight:bold}" +
     ".ss .svz{margin-top:8mm;page-break-inside:avoid}.ss .svz.sag{display:flex;flex-direction:column;align-items:flex-end}.ss .svz.izg{display:grid;grid-template-columns:repeat(3,1fr);gap:9mm 6mm}.ss .svz.iki{display:flex;justify-content:space-between}" +
-    ".ss .svi{text-align:center;min-width:52mm}.ss .sva{padding-top:12mm}.ss .svdt{text-align:center;min-width:52mm}.ss .rs{display:block;max-width:100%;max-height:242mm;margin:0 auto}.ss img.svkat{width:auto;height:auto;max-width:100%;max-height:236mm;object-fit:contain}.ss .bos{color:#777;font-style:italic;text-align:center}" +
+    ".ss .svi{text-align:center;min-width:52mm}.ss .sva{padding-top:12mm}.ss .svdt{text-align:center;min-width:52mm}.ss .rs{display:block;max-width:100%;max-height:205mm;margin:0 auto}.ss img.svkat{width:auto;height:auto;max-width:100%;max-height:212mm;object-fit:contain}.ss .bos{color:#777;font-style:italic;text-align:center}" +
     ".ss .kapak{border:3px solid #000;height:240mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12mm 6mm;text-align:center;font-weight:bold;box-sizing:border-box}.ss .kb1{font-size:17pt;line-height:1.3}.ss .kb2{font-size:20pt}.ss .kb3{font-size:15pt}.ss .kb4{font-size:16pt}";
   const ON_CSS = "#svA .sy.ss{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);padding-left:0;margin:0 auto;transform-origin:top left}" +
     ".svd{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:14px;align-items:start}@media(max-width:860px){.svd{grid-template-columns:1fr}}" +
@@ -390,7 +486,52 @@
         .replace(/okul binasının kaç bloktan[^\n]*/i, m => m); if (y !== p.metin) { p.metin = y; n++; } }); return n; },
     sayilar: () => { const c = persSayilar(), d = D(); if (!c) return 0; ["mudur", "mdy", "ogretmen", "memur", "hizmetli", "isci"].forEach(k => d.sayilar[k] = String(c[k] || "-")); if (SU.ogr && SU.ogr.size) d.sayilar.ogrenci = String(SU.ogr.size); if (c.erkek + c.kadin) { d.sayilar.erkek = String(c.erkek); d.sayilar.kadin = String(c.kadin); } return 1; }
   };
-  function denetimler() {
+  function denetimler() { if (D().sablon === "zon2027") return sablonDenetim(); return denetimlerEski(); }
+  function sablonDenetim() {
+    const d = D(), I = [], ek = (sev, baslik, aciklama, ids, fix, fixAd) => I.push({ sev, baslik, aciklama, ids: [...new Set(ids || [])], fix, fixAd }), pk = PK();
+    const sy = (rx) => d.sayfalar.filter(p => rx.test(p.metin)).map(p => p.id), yil = new Date().getFullYear();
+    const dn = /(\d{4})(?:\s*[-–]\s*(\d{4}))?/.exec(d.donem || ""); if (dn && dn[2] && yil > +dn[2]) ek("hata", "Plan süresi dolmuş (" + d.donem + ")", "Sivil savunma planları 5 yıl geçerlidir; yeni plan hazırlanıp onaya sunulmalı.", []);
+    // eksik bilgiler ([[…]] ve boş jetonlar)
+    const eks = []; EKRAN = true; try { d.sayfalar.forEach((p, i) => { const h = govdeHtml(p.metin); const n = (h.match(/class="svdog"/g) || []).length; if (n) eks.push({ p, i, n }); }); } finally { EKRAN = false; }
+    if (eks.length) ek("hata", "Doldurulmamış bilgiler (" + eks.reduce((a, x) => a + x.n, 0) + " yer, " + eks.length + " sayfa)", "Şablondaki kırmızı alanlardan elimizdeki belgelerde bulunamayanlar turuncu işaretli. Kurum ve plan bilgileri sekmesinden ya da sayfayı Düzenle ile doldurun. Sayfalar: " + eks.map(x => (x.i + 1) + ". " + x.p.baslik).join("; "), eks.map(x => x.p.id));
+    // bir kişi bir görev
+    if (pk === "sivil") {
+      const M = new Map(), yaz = (ad, yer) => { const k = AN(ad); if (!k) return; if (!M.has(k)) M.set(k, { ad, yer: [] }); M.get(k).yer.push(yer); };
+      SV().forEach(k => d.servis[k].kisi.forEach(x => yaz(x.ad, d.servis[k].ad))); d.siginak.forEach(x => yaz(x.ad, x.gorev || "Sığınak"));
+      const cift = [...M.values()].filter(x => x.yer.length > 1); if (cift.length) ek("hata", cift.length + " kişi birden fazla yerde görevli", "Kural 11 ve 21: bir personel yalnız bir yerde görevlendirilir; sığınak amiri ve yardımcısı servislerde görev almaz. " + cift.map(x => x.ad + " (" + x.yer.join(", ") + ")").join("; "), sy(/\{\{tablo:(personel|siginak)/));
+      const ko = d.servis.kontrol.kisi.filter(x => ogrMu(x.gorev)); if (ko.length) ek("hata", "Kontrol merkezi ve karargah servisinde öğrenci var", "Kural 11: öğrenciler karargah servisinde görevlendirilemez: " + ko.map(x => x.ad).join(", "), sy(/tablo:personel:kontrol/));
+      if (SU.ogr && SU.ogr.size) { const genc = []; SV().forEach(k => d.servis[k].kisi.filter(x => ogrMu(x.gorev)).forEach(x => { const o = SU.ogr.get(AN(x.ad)); const t = o && trTarih(o.dogum); if (t) { const yas = (new Date() - t) / 31557600000; if (yas < 16) genc.push(x.ad + " (" + Math.floor(yas) + ")"); } })); if (genc.length) ek("hata", genc.length + " öğrenci 16 yaşından küçük", "Kural 11: ekiplere 16 yaşından gün almış öğrenciler yazılabilir: " + genc.join(", "), sy(/tablo:personel/)); }
+      const G = S.gorev || {}, ES = { sondurme: "itfaiye", kurtarma: "kurtarma", ilkyardim: "ilkyardim", koruma: "emniyet" }, yok = [];
+      Object.keys(ES).forEach(k => ((G[k] && G[k].kisi) || []).filter(x => x.ad).forEach(x => { if (!d.servis[ES[k]].kisi.some(y => AN(y.ad) === AN(x.ad))) yok.push(x.ad + " → " + d.servis[ES[k]].ad); }));
+      if (yok.length) ek("hata", "Yangın ekibindeki " + yok.length + " kişi servislerde aynı görevde değil", "Kural 24: yangın iç düzenlemesindeki ekiptekiler sivil savunma servislerinde de aynı görevde yer alır. " + yok.join("; "), sy(/tablo:yangin9|tablo:personel:(itfaiye|kurtarma|ilkyardim|emniyet)/));
+      const tsz = [], asz = []; SV().forEach(k => d.servis[k].kisi.forEach(x => { if (!telBul(x)) tsz.push(x.ad); if (!x.adres) asz.push(x.ad); })); d.siginak.forEach(x => { if (!x.adres) asz.push(x.ad); });
+      if (tsz.length) ek("hata", tsz.length + " kişinin cep telefonu yok", "Kural 26-32: servis personel listelerinde cep telefonu eksiksiz olmalı. Personel bölümüne girilen telefonlar kendiliğinden gelir; öğrenciler için Ekipler sekmesinden yazın: " + tsz.join(", "), sy(/tablo:personel/));
+      if (asz.length) ek("hata", asz.length + " kişinin ev adresi yok", asz.join(", "), sy(/tablo:(personel|siginak)/));
+      if (d.siginak.length < 2) ek("hata", "Sığınak amiri ve yardımcısı eksik", "Kural 21: EK-5'te sığınak amiri ve yardımcısı yazılı olmalı.", sy(/tablo:siginak/));
+      if (d.komisyon.length < 7) ek("uyari", "Komisyonda " + d.komisyon.length + " kişi var, şablonda 7", "Şablon: Başkan (Müdür), Başmüdür yrd./Md. yrd. (işveren vekili), Md. yrd. (afete hazırlık), Md. yrd. (teknik işler), 2 Afete Hazırlık Kulübü öğretmeni, Rehber öğretmen. Komisyonun tamamı sayfa 3'te imza atar.", sy(/tablo:komisyon/));
+      const p0 = d.protokol[0] || {}; if (!p0.kurum || !p0.tel || !p0.mudur) ek("hata", "Protokol bilgileri eksik", "Kural 15: en yakın kurumun adı, telefonu ve müdürünün adı yazılmalı (Ekipler → Protokol).", sy(/EK-27/));
+      if (d.protokol.length > 1) ek("bilgi", "Şablonda tek komşu kurum var", "Plana yalnız ilk protokol (" + (p0.kurum || "") + ") basılıyor; diğer " + (d.protokol.length - 1) + " kurum şablonda yer almıyor.", sy(/EK-27/));
+      const ki = isaretler(), kinds = new Set(ki.map(x => x.kind)), gerek = [["ext", "yangın söndürme cihazı"], ["hose", "yangın dolabı"], ["exit", "acil çıkış / yön okları"], ["aid", "ilk yardım dolabı"]], eksik = gerek.filter(g => !kinds.has(g[0])).map(g => g[1]);
+      ek(eksik.length ? "hata" : "uyari", "EK-1 kat planlarında gösterilmesi gereken semboller", "Kural 17: yangın dolabı, musluk, tüp, ikaz butonu ve zili, acil çıkış kapıları ve yeşil yön okları, yangın merdiveni, elektrik panosu, kamera, doğalgaz vanası, ilk yardım dolabı ve “Buradasınız” sembolü gösterilmeli." + (eksik.length ? " Planlarda hiç işaretlenmemiş: " + eksik.join(", ") + "." : "") + " İkaz butonu/zili, elektrik panosu, kamera, doğalgaz vanası ve Buradasınız işaretlerini Planlar bölümünden kontrol edin.", sy(/\{\{kat:/));
+      ek("uyari", "Acil toplanma bölgesi krokisi ve çevre krokisi", "Kural 17-18: bina dışındaki acil toplanma bölgesi ayrı bir krokiyle gösterilmeli (şu an dosya yok). EK-2 çevre krokisinde toplanma alanı, bahçe aydınlatma lambaları, giriş-çıkışlar ve sokak/cadde adları bulunmalı; mevcut krokide toplanma alanı, lambalar ve sokak adları yok.", sy(/resim:(toplanma|ek2)/));
+      const ek8 = ek8Satirlar(); if (!ek8.some(x => x.var)) ek("hata", "EK-8 yangın söndürme malzemeleri boş", "Kurum ve plan bilgileri → EK-8 bölümünden girin.", sy(/tablo:ek8/)); else { const ys = ek8.filter(x => x.var && !x.yer); if (ys.length) ek("uyari", "EK-8'de yeri yazılmamış malzeme", ys.map(x => x.ad).join("; "), sy(/tablo:ek8/)); }
+      ek("uyari", "Malzeme listelerinde MEVCUT sütunu", "EK-3, EK-4 ve EK-11…EK-25 listelerinde kadro sayıları ekip mevcudunuza göre kendiliğinden hesaplandı; MEVCUT sütunu şablondaki gibi “-” bırakıldı. Kural 19-31: okulda bulunan malzemelerin sayısını yazın (sayfayı açıp Düzenle).", sy(/\{\{(uye|ekip):|SIĞINAK DONATIMI|TIBBİ MALZEMELER/));
+      ek("uyari", "VI. Bölüm ödenek tutarları", "Kural 16: tutarlar şablondaki temsili rakamlar; okulun 5 yıllık (" + (d.donem || "") + ") ihtiyacına göre yazılmalı.", sy(/\{\{yil:/));
+    }
+    if (pk === "yangin") {
+      ["sondurme", "kurtarma", "koruma", "ilkyardim"].forEach(k => { const L = (d.servis[k] || { kisi: [] }).kisi, ids = sy(new RegExp("tablo:ekip:" + k));
+        if (!L.length) ek("hata", (d.servis[k] || {}).ad + " boş", "İSG → Görevlendirmeler bölümündeki ekipten aktarın.", ids, "isgSenk", "İSG ekiplerinden al");
+        else if (!L.some(x => /başı/i.test(x.gorev || "") && !/yrd/i.test(x.gorev || ""))) ek("hata", d.servis[k].ad + ": ekip başı yok", "Her ekipte bir ekip başı bulunur.", ids);
+        const isg = ((S.gorev && S.gorev[k] && S.gorev[k].kisi) || []).filter(x => x.ad).map(x => AN(x.ad)).sort().join("|"), pl = L.map(x => AN(x.ad)).sort().join("|"); if (isg && isg !== pl) ek("uyari", d.servis[k].ad + " İSG'deki ekiple aynı değil", "Kural 24 gereği yangın ekibi sivil savunma servisleriyle aynı olmalı.", ids, "isgSenk", "İSG'deki ekiple eşitle");
+        const tsz = L.filter(x => !telBul(x) || !x.adres).map(x => x.ad); if (tsz.length) ek("hata", d.servis[k].ad + ": adres/telefon eksik", tsz.join(", "), ids); });
+      const ks = (d.servis.katsorumlu || { kisi: [] }).kisi; if (ks.length < 2) ek("uyari", "Bina sorumlusu ve yardımcısı (EK-1 afiş)", "Afişteki bina sorumlusu ve yardımcısı kat yangın güvenliği sorumlularından ilk ikisi olarak alınır.", sy(/yangin:ek1/));
+    }
+    if (SU.pers && SU.pers.size) { const L = yabancilar(); if (L.length) ek("uyari", L.length + " kişi güncel listelerde yok", L.map(x => x.ad).join(", "), [...uyariSayfalari()]); }
+    try { d.sayfalar.forEach((p, i) => { if (sigdir(p, i).tas) ek("uyari", (i + 1) + ". sayfa taşıyor", "İçerik en küçük yazı boyutunda da sayfaya sığmıyor; sayfayı ikiye bölün.", [p.id]); }); } catch (e) { }
+    ek("bilgi", "Çıktı kuralları", "Tüm sayfalar (krokiler hariç) siyah-beyaz basılır; her sayfanın sağ altı mühürlenip müdürce paraflanır; bölüm ve ek sonlarında müdürün adı, imzası ve mührü bulunur. Merkez dışı ilçe okulu olduğumuz için 3 dosya hazırlanır, ikisine 4'er onay sayfası konup İlçe MEM'e teslim edilir.", []);
+    return I;
+  }
+  function denetimlerEski() {
     const d = D(), I = [], ek = (sev, baslik, aciklama, ids, fix, fixAd) => I.push({ sev, baslik, aciklama, ids: [...new Set(ids || [])], fix, fixAd });
     const T = d.sayfalar.map(p => p.metin).join("\n"), yil = new Date().getFullYear();
     // plan dönemi
@@ -595,6 +736,7 @@
   }
   /* İSG Görevlendirmeler ve Kurul sekmelerine de yan panel */
   ["gorev", "kurul"].forEach(t => { const o = V[t]; if (typeof o === "function" && !o.__yan) { const y = function () { cssEkle(); return yanaKoy(o.apply(this, arguments)); }; y.__yan = true; V[t] = y; } });
+  function yolOku(yol) { const k = yol.split("."); let o = D(); for (const x of k) { if (o == null) return ""; o = o[x]; } return o == null ? "" : String(o); }
   function vKurum() {
     const d = D(), K = d.kurum, s = d.sayilar;
     const f = (yol, l, v, ip) => '<label style="display:block;margin:0 0 10px"><span style="display:block;font-size:13px;color:var(--muted);font-weight:600">' + l + '</span><input data-svf="' + yol + '" value="' + E(v) + '" style="width:100%"' + (ip ? ' placeholder="' + E(ip) + '"' : "") + "></label>";
@@ -603,6 +745,15 @@
       '<div class="grid3">' + f("donem", "Plan dönemi", d.donem, "2024-2028") + f("tarih", PK() === "sabotaj" ? "Planın yapılış tarihi" : "İmza tarihi (boş bırakılabilir)", d.tarih, "gg/aa/yyyy") + "</div></section>";
     h += '<section class="panel"><h2>Personel ve öğrenci sayısı</h2><div class="grid3">' + [["mudur", "Müdür"], ["mdy", "Müdür yardımcısı"], ["ogretmen", "Öğretmen"], ["memur", "Memur"], ["hizmetli", "Hizmetli"], ["isci", "İşçi"], ["ogrenci", "Öğrenci"]].map(a => f("sayilar." + a[0], a[1], s[a[0]])).join("") + "</div></section>";
     if (PK() === "sabotaj") h += '<section class="panel"><h2>Sabotaj planına özel bilgiler</h2><div class="grid3">' + f("kurum.mudurAd", "Okul müdürünün adı soyadı", K.mudurAd) + f("kurum.mudurCep", "Müdürün cep telefonu", K.mudurCep) + f("kurum.mudurEv", "Müdürün ev telefonu", K.mudurEv) + f("sayilar.erkek", "Erkek personel sayısı", s.erkek) + f("sayilar.kadin", "Kadın personel sayısı", s.kadin) + "</div></section>";
+    if (d.sablon === "zon2027" && PK() === "sivil") {
+      h += '<section class="panel"><h2>Şablondaki doldurulacak alanlar</h2><p class="svipu" style="margin-top:0">İl MEM şablonunda kırmızı olan yerler. Boş kalanlar sayfalarda turuncu işaretli görünür ve Kontrol listesinde sayılır.</p><div class="grid3">' +
+        [["kurum.tali", "Kaymakamlığı tali bölgesi (… Kaymakamlığı)", "Devrek"], ["kurum.emniyet", "İlçe Emniyet Müdürlüğü korunma bölgesi", "Devrek"], ["kurum.polis", "Polis Merkezi baş kılavuzluğu", "Devrek Karakol"], ["kurum.mahalle", "Mahalle kılavuzluğu (… Mahallesi)", "İsmetpaşa"], ["kurum.sicil", "Sicil no (şablonda boş)", ""], ["kurum.alan", "İşgal ettiği kapalı ve açık saha (m²)", "18.488"],
+         ["kurum.mesaiKis", "Kış mesaisi", "08.30-12.30 ile 13.30-17.30 saatleri"], ["kurum.mesaiYaz", "Yaz mesaisi", ""], ["kurum.siginakKap", "Sığınak kaç kişi barındırır", ""], ["kurum.yakitTup", "Yakıt deposu girişindeki tüp sayısı", "1"], ["kurum.emniyetTel", "İlçe Emniyet Müdürlüğü telefonu (EK-9)", "0 372 …"], ["kurum.memTel", "İlçe Milli Eğitim Müdürlüğü telefonu (EK-9)", "0 372 …"]].map(a => f(a[0], a[1], (yolOku(a[0]) || ""), a[2])).join("") + "</div>" +
+        f("kurum.siginak", "Sığınak yeri cümlesi (Okulumuzda …)", K.siginak, "sığınak bulunmamaktadır. … sığınma yeri olarak kullanılacaktır") + "</section>";
+      h += '<section class="panel"><h2>EK-8 Mevcut yangın söndürme malzemeleri</h2><p class="svipu" style="margin-top:0">Tüp, yangın dolabı ve merdiven sayıları Planlar bölümündeki işaretlerden kendiliğinden gelir; isterseniz üzerine yazın. Diğer satırlar okulda varsa sayısını yazın; boş bırakılan satır plana basılmaz (şablon: olmayan malzemelerin satırları silinir).</p><table class="ct" style="font-size:13px"><thead><tr><th>Cinsi</th><th>Kadro</th><th>Mevcut</th><th>Bulunduğu yerler</th></tr></thead><tbody>' +
+        ek8Satirlar().map((x, i) => "<tr><td>" + E(x.ad) + "</td>" + ["kadro", "mevcut", "yer"].map(k => '<td><input data-svf="ek8.' + i + "." + k + '" value="' + E(((d.ek8 || {})[i] || {})[k] || "") + '" placeholder="' + E(x.oto ? (k === "yer" ? x.yer : k === "mevcut" ? x.mevcut : x.kadro) : "") + '" style="width:100%"></td>').join("") + "</tr>").join("") + "</tbody></table></section>";
+    }
+    if (d.eskiSayfalar && d.eskiSayfalar.length) h += '<section class="panel"><h2>Eski plan</h2><p class="svipu" style="margin-top:0">Plan İl MEM 2027 şablonuna göre yeniden kuruldu. Önceki ' + d.eskiSayfalar.length + " sayfalık plan (" + E(d.eskiDonem || "") + ') yedekte duruyor.</p><button class="btn sm" data-sv="eskiDon">Eski plana geri dön</button> <button class="btn sm" data-sv="yeniSablon">Şablondan yeniden kur</button></section>';
     if (PK() === "sivil") h += '<section class="panel"><h2>Servislerin toplanma ve malzeme saklama yerleri</h2>' + SV().filter(k => k !== "kontrol").map(k => '<div class="grid3" style="grid-template-columns:1fr 2fr"><b style="padding-top:22px">' + E(d.servis[k].ad) + "</b><div>" + f("servis." + k + ".yer", "Görev ve toplanma yeri", d.servis[k].yer) + f("servis." + k + ".saklama", "Malzeme saklama yeri ve sorumlusu", d.servis[k].saklama) + "</div></div>").join("") + "</section>";
     return h;
   }
@@ -621,7 +772,8 @@
       return '<section class="panel"><h2>' + E(PT().ad) + '</h2><p>Plan bu cihazda yok. Daha önce kaydettiğiniz plan dosyasını (.json) yükleyin; plan İSG verisiyle birlikte saklanır ve eşitlenir.</p><div class="toolbar"><button class="btn pri" data-sv="jsonAl">Plan dosyası yükle</button></div></section>';
     }
     const d = duzenle(D());
-    if (!SU.kat) katYukle();
+    if (PT().sablon && d.sablon !== PT().sablon && !SU["gec_" + pk]) { SU["gec_" + pk] = true; sablonGecis().then(ok => { if (ok) { toast(PT().ad + " İl MEM 2027 şablonuna göre yeniden kuruldu. Bilgiler korundu, eski sayfalar yedeklendi."); if (U.tab === pk) ciz(); } }); }
+    if (!SU.kat) katYukle(); else if (katlarAc()) setTimeout(() => { if (U.tab === pk) ciz(); }, 0);
     if (!SU.persYuk) { SU.persYuk = true; persYukle().then(() => { if (U.tab === pk) ciz(); }); }
     else if (SU.pers && SU.pers.size && !SU["esit_" + pk]) { SU["esit_" + pk] = true; setTimeout(async () => { if (PK() !== pk) return; await esitle(true); if (U.tab === pk) ciz(); }, 0); }
     try { SU.den = denetimler(); SU.denHata = ""; } catch (e) { SU.den = []; SU.denHata = e && e.stack || String(e); console.warn(e); }
@@ -897,6 +1049,8 @@
     satSil: async el => { const L = listeAl(el.dataset.g), x = L[+el.dataset.n]; if (!x || !await onay((x.ad || x.mudur || "Bu satır") + " listeden çıkarılsın mı?", true)) return; L.splice(+el.dataset.n, 1); kaydet(); ciz(); },
     kisiDeg: kisiDegAc, kisiDegUygula, ogrYenile: ogrYenileAc, ogrYenileUygula,
     adaySec: el => { const y = document.getElementById("svYeni"); if (y) { y.value = el.dataset.ad; yeniDoldur(); } }, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
+    eskiDon: async () => { const d = D(); if (!d.eskiSayfalar || !await onay("Plan eski (" + (d.eskiDonem || "") + ") sayfalarına geri dönsün mü? Şablon sayfaları yedeğe alınır.")) return; const y = d.sayfalar, yd = d.donem; d.sayfalar = d.eskiSayfalar; d.donem = d.eskiDonem || d.donem; d.eskiSayfalar = y; d.eskiDonem = yd; d.sablon = "eski"; SU["gec_" + PK()] = true; d.basim = {}; hepsiBasildi(); kaydet(); ciz(); toast("Eski plana dönüldü."); },
+    yeniSablon: async () => { const d = D(); if (!await onay("Sayfalar İl MEM 2027 şablonundan yeniden kurulsun mu? Sayfalarda elle yaptığınız değişiklikler yedeğe alınır; ekipler ve bilgiler korunur.")) return; d.sablon = ""; SU["gec_" + PK()] = true; if (await sablonGecis()) { SU.sid = ""; ciz(); toast("Şablondan yeniden kuruldu."); } else toast("Şablon dosyası bulunamadı."); },
     jsonVer: async () => { const j = JSON.stringify({ app: PK() === "sabotaj" ? "scu-sabotaj-plan" : "scu-sivil-plan", v: 1, at: new Date().toISOString(), veri: D() }); if (await dosyaKaydet(PT().dad + "_Plani_" + (D().donem || "") + ".json", j, "application/json")) toast("Plan dosyası kaydedildi (GİZLİ – paylaşmayın)."); },
     jsonAl: () => { let i = document.getElementById("svDosya"); if (!i) { i = document.createElement("input"); i.type = "file"; i.id = "svDosya"; i.accept = ".json,application/json"; i.hidden = true; document.body.appendChild(i); i.addEventListener("change", async () => { const f = i.files[0]; i.value = ""; if (!f) return; try { const j = JSON.parse(await f.text()); if (S.sivil && !await onay("Mevcut plan bu dosyadakiyle değiştirilsin mi?", true)) return; planAl(j); } catch (e) { toast("Dosya okunamadı."); } }); } i.click(); }
   };
