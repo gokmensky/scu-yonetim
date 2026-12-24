@@ -315,7 +315,9 @@
     });
     tbBit(); return h;
   }
-  const sayfaIc = (p, i) => PT().gizli === false ? '<div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span></span><b>' + (i + 1) + "</b></div>" : '<div class="gz">GİZLİ</div><div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span>GİZLİ</span><b>' + (i + 1) + "</b></div>";
+  const GIZLI_RENK = "#C00000";
+  const gizliRenk = () => { const r = (D() || {}).gizliRenk; return /^#[0-9a-fA-F]{3,8}$/.test(r || "") ? r : GIZLI_RENK; };
+  const sayfaIc = (p, i) => PT().gizli === false ? '<div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span></span><b>' + (i + 1) + "</b></div>" : '<div class="gz" style="color:' + gizliRenk() + '">GİZLİ</div><div class="ic">' + govdeHtml(p.metin) + '</div><div class="ga"><span>GİZLİ</span><b>' + (i + 1) + "</b></div>";
   function ozet(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); }
   let OZM = false;
   const sayfaOzet = (p, i) => { OZM = true; try { return ozet(sayfaIc(p, i).replace(/ onerror="[^"]*"/g, "")); } finally { OZM = false; } };
@@ -349,7 +351,7 @@
   function hepsiBasildi(ids) { const d = D(), t = new Date().toISOString().slice(0, 10); d.sayfalar.forEach((p, i) => { if (!ids || ids.includes(p.id)) d.basim[p.id] = { h: sayfaOzet(p, i), t }; }); }
 
   const SCSS = ".sy.ss{font-family:'Times New Roman',Times,serif;color:#000;box-sizing:border-box;width:182mm;height:268mm;position:relative;overflow:hidden;padding:9mm 0 11mm;font-size:var(--fs,11pt);line-height:1.28}" +
-    ".ss .gz{position:absolute;top:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#000}" +
+    ".ss .gz{position:absolute;top:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#C00000;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
     ".ss .ga{position:absolute;bottom:0;left:0;right:0;text-align:center;font-weight:bold;letter-spacing:5px;font-size:15pt;color:#000}.ss .ga b{position:absolute;right:0;letter-spacing:0;font-size:11pt;color:#000;bottom:2px}" +
     ".ss .ic p{margin:0 0 .28em;text-align:justify}.ss .h1{text-align:center!important;font-weight:bold;margin:.3em 0 .45em!important}.ss .h2{font-weight:bold;margin:.45em 0 .25em!important}.ss .sg{text-align:right!important}.ss .li{padding-left:1.2em;text-indent:-.8em}" +
     ".ss table{width:100%;border-collapse:collapse;margin:.3em 0 .6em;font-size:.93em}.ss table.ct th,.ss table.ct td{border:1px solid #000;padding:2px 4px;vertical-align:middle}.ss table.ct th{font-weight:bold;text-align:center;background:#f2f2f2;font-size:1em}" +
@@ -746,6 +748,8 @@
     const d = D(), K = d.kurum, s = d.sayilar;
     const f = (yol, l, v, ip) => '<label style="display:block;margin:0 0 10px"><span style="display:block;font-size:13px;color:var(--muted);font-weight:600">' + l + '</span><input data-svf="' + yol + '" value="' + E(v) + '" style="width:100%"' + (ip ? ' placeholder="' + E(ip) + '"' : "") + "></label>";
     let h = '<div class="toolbar"><span class="say">Bu alanlar sayfalardaki <b>okul adı, adres, sayılar, toplanma yeri</b> gibi yerlere kendiliğinden yazılır.</span><button class="btn sm" data-sv="kurumDoldur">Okul bilgilerini sistemden al</button><button class="btn sm" data-sv="jsonVer">Planı dosyaya kaydet</button><button class="btn sm" data-sv="jsonAl">Plan dosyası yükle</button></div>';
+    if (PT().gizli !== false) { const r = gizliRenk(), hz = [["#C00000", "Kırmızı"], ["#000000", "Siyah"]];
+      h += '<section class="panel"><h2>Çıktı görünümü</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:13px;color:var(--muted);font-weight:600">Sayfalardaki “GİZLİ” yazısının rengi</span>' + hz.map(([c, a]) => '<button class="btn sm' + (r.toUpperCase() === c ? " pri" : "") + '" data-sv="gizliRenk" data-renk="' + c + '"><span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:' + c + ';margin-right:6px;vertical-align:-1px"></span>' + a + '</button>').join("") + '<label style="display:flex;gap:6px;align-items:center;font-size:13px">Başka renk <input type="color" data-svf="gizliRenk" value="' + E(r) + '" style="width:44px;height:30px;padding:0"></label><b style="color:' + r + ';letter-spacing:4px">GİZLİ</b></div><p class="svipu" style="margin:6px 0 0">Bu plan için geçerlidir; yazdırma, PDF ve HTML çıktılarına da uygulanır. Renkli basılması için yazıcıda renkli baskıyı seçin.</p></section>'; }
     h += '<section class="panel"><h2>Kurum</h2><div class="grid3">' + f("kurum.okul", "Okul adı", K.okul) + f("kurum.il", "İl", K.il) + f("kurum.ilce", "İlçe", K.ilce) + f("kurum.tel", "Telefon", K.tel) + f("kurum.mesai", "Mesai saatleri", K.mesai) + f("kurum.komsu", "Komşu kurumlar", K.komsu) + "</div>" + f("kurum.adres", "Adres", K.adres) +
       '<div class="grid3">' + f("donem", "Plan dönemi", d.donem, "2024-2028") + f("tarih", PK() === "sabotaj" ? "Planın yapılış tarihi" : "İmza tarihi (boş bırakılabilir)", d.tarih, "gg/aa/yyyy") + "</div></section>";
     h += '<section class="panel"><h2>Personel ve öğrenci sayısı</h2><div class="grid3">' + [["mudur", "Müdür"], ["mdy", "Müdür yardımcısı"], ["ogretmen", "Öğretmen"], ["memur", "Memur"], ["hizmetli", "Hizmetli"], ["isci", "İşçi"], ["ogrenci", "Öğrenci"]].map(a => f("sayilar." + a[0], a[1], s[a[0]])).join("") + "</div></section>";
@@ -1054,6 +1058,7 @@
     satSil: async el => { const L = listeAl(el.dataset.g), x = L[+el.dataset.n]; if (!x || !await onay((x.ad || x.mudur || "Bu satır") + " listeden çıkarılsın mı?", true)) return; L.splice(+el.dataset.n, 1); kaydet(); ciz(); },
     kisiDeg: kisiDegAc, kisiDegUygula, ogrYenile: ogrYenileAc, ogrYenileUygula,
     adaySec: el => { const y = document.getElementById("svYeni"); if (y) { y.value = el.dataset.ad; yeniDoldur(); } }, isgAl: isgAlAc, isgUygula, persAl: () => esitle(false), kurumDoldur,
+    gizliRenk: el => { const d = D(); d.gizliRenk = el.dataset.renk; kaydet(); ciz(); toast("“GİZLİ” yazısı " + (el.dataset.renk === "#000000" ? "siyah" : "kırmızı") + " oldu."); },
     eskiDon: async () => { const d = D(); if (!d.eskiSayfalar || !await onay("Plan eski (" + (d.eskiDonem || "") + ") sayfalarına geri dönsün mü? Şablon sayfaları yedeğe alınır.")) return; const y = d.sayfalar, yd = d.donem; d.sayfalar = d.eskiSayfalar; d.donem = d.eskiDonem || d.donem; d.eskiSayfalar = y; d.eskiDonem = yd; d.sablon = "eski"; SU["gec_" + PK()] = true; d.basim = {}; hepsiBasildi(); kaydet(); ciz(); toast("Eski plana dönüldü."); },
     yeniSablon: async () => { const d = D(); if (!await onay("Sayfalar İl MEM 2027 şablonundan yeniden kurulsun mu? Sayfalarda elle yaptığınız değişiklikler yedeğe alınır; ekipler ve bilgiler korunur.")) return; d.sablon = ""; SU["gec_" + PK()] = true; if (await sablonGecis()) { SU.sid = ""; ciz(); toast("Şablondan yeniden kuruldu."); } else toast("Şablon dosyası bulunamadı."); },
     jsonVer: async () => { const j = JSON.stringify({ app: PK() === "sabotaj" ? "scu-sabotaj-plan" : "scu-sivil-plan", v: 1, at: new Date().toISOString(), veri: D() }); if (await dosyaKaydet(PT().dad + "_Plani_" + (D().donem || "") + ".json", j, "application/json")) toast("Plan dosyası kaydedildi (GİZLİ – paylaşmayın)."); },
@@ -1063,7 +1068,7 @@
     window.__svOlay = true;
     document.addEventListener("click", e => { const el = e.target.closest("[data-sv]"); if (el && H[el.dataset.sv] && !el.disabled) { e.preventDefault(); H[el.dataset.sv](el); } });
     document.addEventListener("change", () => { if (document.querySelector(".svyanA")) setTimeout(panelYenile, 350); });
-    document.addEventListener("change", e => { const el = e.target; if (el.dataset && el.dataset.svf && D()) { const ea = eskiDeger(el.dataset.svf); yolYaz(el.dataset.svf, el.value.trim()); adTamamla(el.dataset.svf, ea); const ust = document.querySelector(".svt"); if (ust) ust.outerHTML = ustBar(); } });
+    document.addEventListener("change", e => { const el = e.target; if (el.dataset && el.dataset.svf && D()) { const ea = eskiDeger(el.dataset.svf); yolYaz(el.dataset.svf, el.value.trim()); adTamamla(el.dataset.svf, ea); if (el.dataset.svf === "gizliRenk") { kaydet(); ciz(); return; } const ust = document.querySelector(".svt"); if (ust) ust.outerHTML = ustBar(); } });
     document.addEventListener("input", e => { const el = e.target; if (el.id === "gdAra") { SU.ga = el.value; clearTimeout(SU.t2); SU.t2 = setTimeout(panelYenile, 200); return; } if (el.id === "svAra") { SU.ara = el.value; clearTimeout(SU.t); SU.t = setTimeout(() => { const a = document.activeElement === el; ciz(); const y = document.getElementById("svAra"); if (a && y) { y.focus(); y.setSelectionRange(y.value.length, y.value.length); } }, 250); } });
   }
   window.__sivil = { html: htmlOlustur, yukle: planYukle, al: planAl, degisenler: () => D() ? degisenler().length : 0 };
